@@ -18,7 +18,7 @@ const ramp = (t, t0, t1) => Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
 let seed = 7;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
 
-function shot({ guideBad = false, noDip = false, eTop = 172, yaw = 45, noise = 0, drop = 0, hideGuide = false, mirror = false } = {}) {
+function shot({ guideBad = false, noDip = false, eSet = 85, eTop = 172, yaw = 45, noise = 0, drop = 0, hideGuide = false, mirror = false } = {}) {
   const cy = Math.cos((yaw * Math.PI) / 180), sy = Math.sin((yaw * Math.PI) / 180);
   return Array.from({ length: 40 }, (_, i) => {
     const t = i * dt;
@@ -26,7 +26,7 @@ function shot({ guideBad = false, noDip = false, eTop = 172, yaw = 45, noise = 0
     const k = noDip ? 170 : lerp([[0, 170], [0.35, 120], [0.65, 175]], t);
     // proximal-to-distal like a real shot: the shoulder lifts first, then the elbow whips open into the release at 0.72 s
     const u = ramp(t, 0.5, 0.65);
-    const e = t < 0.55 ? lerp([[0, 140], [0.3, 140], [0.5, 85]], t) : 85 + (eTop - 85) * ramp(t, 0.55, 0.72) ** 2;
+    const e = t < 0.55 ? lerp([[0, 140], [0.3, 140], [0.5, eSet]], t) : eSet + (eTop - eSet) * ramp(t, 0.55, 0.72) ** 2;
     const s = t < 0.5 ? lerp([[0, 40], [0.5, 100]], t) : t < 0.72 ? 100 + 50 * u * u * (3 - 2 * u) : lerp([[0.72, 150], [1.05, 150], [1.2, 60]], t);
     const wf = lerp([[0, 180], [0.72, 180], [0.85, 120]], t);
     const g = guideBad ? lerp([[0, 90], [0.5, 90], [0.72, 165]], t) : 90;
@@ -79,6 +79,21 @@ assert.ok(Math.abs(get(good, 'Elbow at the set point').v - 85) < 3, get(good, 'E
 assert.deepEqual(good.warnings, []);
 
 assert.deepEqual(names(analyze(shot({ guideBad: true, noDip: true }), 'right', dt)), ['Guide hand', 'Knee bend at the dip']);
+// straight legs make the arms push: the set-point elbow is listed as a knock-on and the knees are the one fix to start with
+const push = analyze(shot({ noDip: true, eSet: 112, yaw: 0 }), 'right', dt);
+assert.deepEqual(names(push), ['Elbow at the set point', 'Knee bend at the dip']);
+assert.deepEqual(push.focus.map(m => m.name), ['Knee bend at the dip']);
+assert.deepEqual(push.focus[0].also, ['Elbow at the set point']);
+assert.match(get(push, 'Elbow at the set point').tip, /^Likely a knock-on from your knee bend/);
+const knee = get(push, 'Knee bend at the dip');
+assert.equal(knee.gap, '35° outside the range');
+assert.ok(knee.why && /Dip and freeze/.test(knee.drill), 'too-straight legs get the deeper-dip drill');
+// the same pushed elbow with good legs is its own root cause
+assert.deepEqual(analyze(shot({ eSet: 112, yaw: 0 }), 'right', dt).focus.map(m => m.name), ['Elbow at the set point']);
+// a root that explains a knock-on outranks a single bigger miss (old fixed order put the guide hand first)
+assert.deepEqual(analyze(shot({ noDip: true, eSet: 112, guideBad: true, yaw: 0 }), 'right', dt).focus.map(m => m.name),
+  ['Knee bend at the dip', 'Guide hand']);
+
 // side-on, forward/back angles sit in the image plane: an arm 8° short is a clear fix (and not also a dropped follow-through)
 assert.deepEqual(names(analyze(shot({ eTop: 152, yaw: 0 }), 'right', dt)), ['Arm extension']);
 
@@ -105,6 +120,7 @@ const short45 = analyze(shot({ eTop: 152 }), 'right', dt);
 assert.deepEqual(names(short45), []);
 assert.equal(get(short45, 'Arm extension').status, 'close');
 assert.match(get(short45, 'Arm extension').tip, /side-on/);
+assert.match(get(short45, 'Arm extension').gap, /^\d+° outside the range$/);
 
 // camera angle is read back from the shoulder and hip lines
 assert.ok(Math.abs(good.view - 45) <= 8 && Math.abs(side.view - 90) <= 8, `view ${good.view} / ${side.view}`);
@@ -125,4 +141,4 @@ assert.match(analyze(shot({ mirror: true, yaw: 135 }), 'right', dt).error, /swit
 // right-hander filmed from the guide-hand side gets told to move the camera
 assert.ok(analyze(shot({ yaw: 135 }), 'right', dt).warnings.some(w => /guide-hand side/.test(w)));
 
-console.log('ok: smoother, phases, grading, noise/dropouts, side-on and occlusion all behave');
+console.log('ok: smoother, phases, grading, root-cause ranking, noise/dropouts, camera angle and occlusion all behave');
