@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderRows, renderFocus, sparkline, reportNotes, historyNote, missedNote } from '../src/report.js';
+import { renderRows, renderFocus, sparkline, reportNotes, historyNote, missedNote, rangeBar, renderTimeline, splitShown, INK } from '../src/report.js';
 import { grade, rank, summary } from '../src/scoring.js';
 import { trends } from '../src/history.js';
 import { analyze } from '../src/analyze.js';
@@ -22,7 +22,7 @@ test('focus gives the top two a why and a drill, and names the knock-ons', () =>
 test('sparkline labels every reading and colours the latest by the range', () => {
   const knee = grade(ms(), 45, 'right')[0], t = trends([{ at: 1, v: { knee: 120 } }, { at: 2, v: { knee: 140 } }, { at: 3, v: { knee: 130 } }], [knee])[0];
   assert.ok(sparkline(t, 3).includes('aria-label="Knee bend at the dip, oldest to newest: 120°, 140°, 130°"'));
-  assert.ok(sparkline(t, 3).trimEnd().endsWith('fill="#1f4fd1"><title>Shot 3: 130°</title></circle></svg>'));
+  assert.ok(sparkline(t, 3).trimEnd().endsWith(`fill="${INK.ok}"><title>Shot 3: 130°</title></circle></svg>`));
 });
 
 test('notes report skipped frames; the history note shows a save error', () => {
@@ -30,4 +30,30 @@ test('notes report skipped frames; the history note shows a save error', () => {
   assert.equal(missedNote(1), "1 video frame couldn't be read in time and was skipped.");
   assert.equal(historyNote(5, 'E'), 'E');
   assert.ok(historyNote(1).startsWith('Analyze a few more shots'));
+});
+
+test('range bar labels the band edges inside its scale and places the reading', () => {
+  const [knee, , , extension] = grade(ms({ knee: 124 }), 90, 'right');
+  const bar = rangeBar(knee); // scale 60–180: band 100–135 at 33.3–62.5%
+  assert.ok(bar.includes('class="band" style="left:33.3%;width:29.2%"'));
+  assert.ok(bar.includes('>100°</b>') && bar.includes('>135°</b>'));
+  assert.ok(bar.includes('class="mk" style="left:53.3%"'));
+  assert.equal(rangeBar(extension).split('class="edge"').length - 1, 1, 'an open-ended range has one edge');
+  assert.ok(rangeBar(grade(ms({ knee: 200 }), 90, 'right')[0]).includes('class="mk past hi" style="left:100%"'));
+  assert.ok(!rangeBar(grade(ms({ knee: NaN }), 90, 'right')[0]).includes('class="mk'));
+});
+
+test('readings split into the number and its words', () => {
+  assert.deepEqual(splitShown('61° of flex'), ['61°', 'of flex']);
+  assert.deepEqual(splitShown('0.43 s'), ['0.43 s', '']);
+  assert.deepEqual(splitShown('0.12 s before peak'), ['0.12 s', 'before peak']);
+  assert.deepEqual(splitShown('—'), ['—', '']);
+});
+
+test('timeline draws both curves, breaks them at gaps, and marks each phase in order', () => {
+  const r = analyze(shot(), 'right', DT), html = renderTimeline(r, r.elbow.length);
+  assert.deepEqual([...html.matchAll(/data-k="(\w+)"/g)].map(m => m[1]), ['dip', 'set', 'release', 'snap']);
+  assert.equal(html.split('<path d="M').length - 1, 2);
+  const gap = renderTimeline({ ...r, elbow: r.elbow.map((v, i) => (i === 5 ? NaN : v)) }, r.elbow.length);
+  assert.equal((gap.match(/d="[^"]*"/g) ?? [])[1].split('M').length - 1, 2, 'a missing frame starts a new segment');
 });

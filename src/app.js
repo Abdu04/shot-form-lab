@@ -4,7 +4,7 @@ import { analyze } from './analyze.js';
 import { loadLandmarker, openVideo, seek, readFrames, STEP, MAX_SECONDS } from './pose.js';
 import { loadShots, saveShot, clearShots, trends } from './history.js';
 import { summary } from './scoring.js';
-import { reportNotes, renderFocus, renderRows, historyNote, renderTrends, missedNote } from './report.js';
+import { reportNotes, renderFocus, renderRows, historyNote, renderTrends, missedNote, renderTimeline } from './report.js';
 import { drawPose } from './overlay.js';
 
 /** @typedef {'dip' | 'set' | 'release' | 'snap'} Key the phase buttons' data-k values */
@@ -12,6 +12,7 @@ import { drawPose } from './overlay.js';
 const $ = (/** @type {string} */ id) => /** @type {any} */ (document.getElementById(id));
 const vid = $('vid'), cv = $('cv'), ctx = cv.getContext('2d'), file = $('file'), scrub = $('scrub'), prog = $('prog');
 const MB = 1048576;
+const PLAYHEAD_HALF = 7; // px: the playhead's half-width; the timeline plot is inset by this so frames line up with it
 /** @type {Awaited<ReturnType<typeof loadLandmarker>>['landmarker'] | undefined} */
 let pose;
 /** @type {import('./contracts.js').Frame[]} */
@@ -22,6 +23,7 @@ let res = null;
 let hand = 'right';
 let clock = 0, busy = true, clipAt = 0, missed = 0;
 
+const deg = (/** @type {number | undefined} */ v) => (v === undefined || isNaN(v) ? '—' : `${Math.round(v)}°`);
 const say = (/** @type {string} */ msg, /** @type {number | null} */ p = null) => { $('status').textContent = msg; prog.hidden = p == null; if (p != null) prog.value = p; };
 const lock = (/** @type {boolean} */ on) => { busy = on; file.disabled = on; $('pickBtn').classList.toggle('off', on); };
 try { const h = localStorage.getItem('hand'); if (h === 'left' || h === 'right') hand = h; } catch {}
@@ -34,8 +36,11 @@ async function go(i) {
   if (!frames[i] || busy) return;
   scrub.value = i;
   /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-k]')).forEach(b => b.classList.toggle('on', res?.moments[/** @type {Key} */ (b.dataset.k)] === i));
-  const key = document.querySelector('.keys .on');
-  $('at').textContent = `${i + 1}/${frames.length} · ${frames[i].t.toFixed(2)} s${key ? ` · ${key.textContent}` : ''}`;
+  $('atFrame').textContent = `${i + 1}/${frames.length}`;
+  $('atTime').textContent = `${frames[i].t.toFixed(2)} s`;
+  $('atElbow').textContent = deg(res?.elbow[i]);
+  $('atKnee').textContent = deg(res?.knee[i]);
+  $('atPhase').textContent = document.querySelector('.keys .on')?.textContent ?? '';
   await seek(vid, frames[i].t);
   if (+scrub.value === i) draw(i);
 }
@@ -58,9 +63,11 @@ function show(r) {
   if ('error' in r) { res = null; say(missed ? `${r.error} ${missedNote(missed)}` : r.error); $('report').hidden = $('nav').hidden = true; return; }
   res = r;
   const sum = summary(r.metrics), warn = reportNotes(r, sum, missed);
-  $('warn').textContent = warn.join(' ');
+  $('warn').replaceChildren(...warn.map(text => Object.assign(document.createElement('li'), { textContent: text })));
   $('warn').hidden = !warn.length;
-  $('score').textContent = `${sum.onTarget}/${sum.graded}`;
+  $('score').innerHTML = `${sum.onTarget}<small>/${sum.graded}</small>`;
+  $('tl').innerHTML = renderTimeline(r, frames.length);
+  $('guide').open = false; // the report takes the sidebar; the filming tips stay one tap away
   $('top').innerHTML = renderFocus(r.focus, r.metrics);
   $('rows').innerHTML = renderRows(r.metrics);
   const saved = saveShot(store, clipAt, r.metrics);
@@ -75,7 +82,7 @@ file.onchange = async () => {
   file.value = '';
   if (!f || !pose || busy) return;
   lock(true); res = null;
-  $('report').hidden = $('nav').hidden = true;
+  $('report').hidden = $('nav').hidden = $('tlHover').hidden = true;
   try {
     await openVideo(vid, f);
     $('empty').style.display = 'none';
@@ -103,6 +110,20 @@ file.onchange = async () => {
   if (frames.length && !busy) { show(analyze(frames, hand, STEP)); go(+scrub.value); }
 });
 scrub.oninput = () => go(+scrub.value);
+// hover preview: a hairline and the readings under the pointer, without moving the playhead
+scrub.onpointermove = (/** @type {PointerEvent} */ e) => {
+  if (!res || busy || e.pointerType === 'touch') return;
+  const box = scrub.getBoundingClientRect(), n = frames.length;
+  const i = Math.round(Math.min(1, Math.max(0, (e.clientX - box.left - PLAYHEAD_HALF) / (box.width - 2 * PLAYHEAD_HALF))) * (n - 1));
+  const x = n > 1 ? (i / (n - 1)) * 100 : 50, tip = $('tlTip');
+  $('tlHover').hidden = false;
+  $('tlHover').firstElementChild.style.left = `${x}%`;
+  tip.innerHTML = `<b>${frames[i].t.toFixed(2)} s</b><span class="key"><b>${deg(res.elbow[i])}</b> elbow</span><span class="key knee"><b>${deg(res.knee[i])}</b> knee</span>`;
+  // keep the tip on the side of the hairline with more room
+  tip.style.left = x > 55 ? '' : `calc(${x}% + 8px)`;
+  tip.style.right = x > 55 ? `calc(${100 - x}% + 8px)` : '';
+};
+scrub.onpointerleave = () => { $('tlHover').hidden = true; };
 document.addEventListener('click', e => {
   const b = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-k],[data-f],[data-step]'));
   if (!b || !res) return;

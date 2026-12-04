@@ -3,197 +3,347 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#6b4429">
+<meta name="theme-color" content="#0B0E14">
 <title>Shot Form Lab</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Kalam:wght@400;700&family=Permanent+Marker&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
 <style>
-/* IDEA: a coach's dry-erase clipboard. Hardboard behind, metal clip on top, whiteboard with a printed half-court.
-   TYPE: Permanent Marker for what the coach writes big, Kalam for the coach's notes, Atkinson Hyperlegible for print.
-   COLOUR: whiteboard white and marker black dominate; dry-erase red is the one sharp accent, blue marks what's good.
-   MOTION: one load sequence: board lifts, clip drops, title is written, the sketch draws itself; report rows ink in. */
-:root{color-scheme:light;--ink:#1d1f22;--red:#d62828;--blue:#1f4fd1;--orange:#e8590c;--grey:#5f6670;--line:#d5dae0;--hand:Kalam,"Comic Sans MS",cursive;--marker:"Permanent Marker",Impact,cursive}
+/* IDEA: a film-room workstation. The clip plays in a true-black theater; a graphite deck under it scrubs the shot along
+   its own elbow and knee curves, with a keyframe at each phase; the sidebar is the diagnosis.
+   TYPE: Archivo alone. Width does the work: wide for the wordmark, narrow and tabular for every reading.
+   COLOUR: graphite and chalk. Amber marks where you are (playhead, current phase, your shooting arm, the main action).
+   Green and red are only verdicts. Borderline is neutral steel: it is inside the margin of error, so it isn't counted.
+   MOTION: one load sequence: the empty viewfinder draws the shooter legs-first, like the shot itself. */
+:root{color-scheme:dark;--room:#0B0E14;--panel:#131822;--raise:#181F2C;--line:#232A3B;--line-2:#2E374C;--chalk:#F1F5F9;--steel:#94A3B8;--dim:#64748B;
+  --amber:#F59E0B;--ok:#10B981;--off:#EF4444;--off-ink:#F87171;--elbow:#D97706;--knee:#3B82F6;--font:Archivo,system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;min-height:100vh;color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip;padding:38px max(8px,3vw) 48px;
-  background:repeating-linear-gradient(93deg,rgba(0,0,0,.05) 0 2px,transparent 2px 9px),repeating-linear-gradient(2deg,rgba(255,220,180,.04) 0 1px,transparent 1px 5px),radial-gradient(120% 90% at 50% 0%,#8c5c37,#5a3920 70%,#472c18)}
-.board{position:relative;max-width:900px;margin:0 auto;padding:64px clamp(16px,4.5vw,52px) 40px;border-radius:20px;animation:lift .6s cubic-bezier(.2,.8,.2,1) both;
-  background:radial-gradient(38% 26% at 78% 34%,rgba(110,120,135,.07),transparent 70%),radial-gradient(30% 18% at 18% 72%,rgba(110,120,135,.06),transparent 70%),linear-gradient(165deg,#fff,#f4f5f2 55%,#e8eae6);
-  box-shadow:inset 0 0 0 1px #fff,inset 0 -3px 0 #d9dcd8,0 2px 0 #3a2413,0 22px 44px rgba(25,12,3,.5)}
-.board::before{content:"";position:absolute;z-index:2;top:-24px;left:50%;width:min(230px,52%);height:56px;transform:translateX(-50%);border-radius:10px 10px 16px 16px;animation:drop .45s .35s both;
-  background:radial-gradient(circle at 50% 62%,#5b6168 0 7px,#c3c8ce 8px 10px,transparent 11px),linear-gradient(#f5f7f9,#b3b9c0 42%,#eef0f2 54%,#8e959d);box-shadow:0 7px 12px rgba(0,0,0,.35),inset 0 1px 0 #fff}
-.top{position:relative}
-.top>*:not(.court){position:relative}
-.court{position:absolute;top:-30px;right:-12px;width:min(330px,72%);opacity:.65;pointer-events:none}
-h1{font:clamp(42px,9vw,70px)/1 var(--marker);margin:0;animation:write .9s .45s cubic-bezier(.5,.1,.4,1) both}
-.swoosh{display:block;width:min(360px,82%);height:16px;margin:2px 0 0 -4px;fill:none;stroke:var(--red);stroke-width:4;stroke-linecap:round}
-.swoosh path{animation:ink .45s 1.2s both}
-.top p{max-width:50ch;margin:12px 0 22px;font-size:18px;animation:fade .5s .95s both}
-.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;animation:fade .5s 1.05s both}
-.mag{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border:0;border-radius:999px;font:700 16px "Atkinson Hyperlegible",sans-serif;color:var(--ink);cursor:pointer;transition:transform .12s;
-  background:radial-gradient(130% 160% at 30% 15%,#fff,#eceef0 55%,#c8cdd3);box-shadow:0 2px 0 rgba(0,0,0,.18),0 7px 12px rgba(20,25,35,.18),inset 0 1px 0 #fff}
-.mag:active{transform:translateY(2px)}
-.mag.red{color:#fff;font-size:17px;background:radial-gradient(130% 160% at 30% 15%,#ff7b70,#d62828 50%,#961717)}
-.mag.off{opacity:.55;cursor:wait}
-.seg{display:flex;gap:8px}
-.mag:has(input:checked),.keys .on{color:#fff;background:radial-gradient(130% 160% at 30% 15%,#62676f,#1d1f22 55%,#000)}
-.sr{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
-.mag:focus-visible,.mag:focus-within,input[type=range]:focus-visible,summary:focus-visible,.row button:focus-visible{outline:3px dashed var(--blue);outline-offset:3px}
-main{margin-top:30px}
-.stage{position:relative;overflow:hidden;aspect-ratio:var(--ar,.8);width:min(100%,calc(64vh * var(--ar,.8)));margin:0 auto;animation:fade .5s 1.1s both}
+body{margin:0;min-height:100vh;background:var(--room);color:var(--chalk);font:400 15px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+.sr{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+
+/* top bar */
+.masthead{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.brand{margin:0;font-size:18px;font-weight:700;font-stretch:125%;letter-spacing:-.01em;line-height:1}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;width:100%}
+.controls .primary{order:-1;flex:1 1 100%;min-height:48px;font-size:15px}
+.seg{display:flex;flex:1 1 100%;gap:2px;padding:3px;border:1px solid var(--line-2);border-radius:6px}
+.seg label{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 12px;border-radius:4px;color:var(--steel);font-weight:600;font-size:14px;white-space:nowrap;cursor:pointer}
+.seg label:has(input:checked){background:var(--line-2);color:var(--chalk)}
+.seg label:has(input:focus-visible),.btn:has(input:focus-visible){outline:2px solid var(--amber);outline-offset:2px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid var(--line-2);border-radius:6px;background:transparent;color:var(--chalk);font:600 14px/1 var(--font);white-space:nowrap;cursor:pointer;transition:background-color .12s,border-color .12s}
+.btn:hover{background:var(--raise);border-color:#3A4560}
+.btn.primary{background:var(--amber);border-color:var(--amber);color:var(--room)}
+.btn.primary:hover{background:#FBB23E;border-color:#FBB23E}
+.btn.off{opacity:.5;cursor:wait}
+.btn.icon{width:40px;padding:0;font-size:22px;font-weight:400}
+@media(pointer:coarse){.btn{min-height:44px}.btn.icon{width:44px}}
+
+/* workspace */
+.work{display:grid;gap:20px;padding:0 16px 40px;max-width:1600px;margin:0 auto}
+.film{margin:0 -16px}
+.stage{position:relative;overflow:hidden;width:100%;height:min(calc(100vw / var(--ar,1.19)),56vh);background:#000}
 .stage>*{position:absolute;inset:0;width:100%;height:100%}
 .stage video,.stage canvas{object-fit:contain}
-.stage.live{background:#121315;border:7px solid #fff;border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.2),0 14px 26px rgba(0,0,0,.22)}
-.stage.live::before,.stage.live::after{content:"";position:absolute;z-index:3;top:4px;width:86px;height:24px;background:rgba(238,226,186,.78)}
-.stage.live::before{left:-22px;transform:rotate(-38deg)}.stage.live::after{right:-22px;transform:rotate(38deg)}
-.sketch :is(path,circle){animation:ink .55s calc(1.25s + var(--d,0) * .11s) both}
-.sketch .pop{animation:pop .4s calc(1.25s + var(--d,0) * .11s) both}
-#status{min-height:1.6em;color:var(--grey);text-align:center;margin:14px 0 6px;font-size:16px}
-progress{display:block;width:min(100%,420px);height:8px;margin:0 auto;accent-color:var(--red)}
-input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:6px 0;background:transparent}
-input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:var(--ink)}
-input[type=range]::-moz-range-track{height:5px;border-radius:3px;background:var(--ink)}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-12.5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a7f,#d62828 55%,#8f1717);box-shadow:0 3px 6px rgba(0,0,0,.35)}
-input[type=range]::-moz-range-thumb{width:30px;height:30px;border:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a7f,#d62828 55%,#8f1717);box-shadow:0 3px 6px rgba(0,0,0,.35)}
-.keys{display:flex;flex-wrap:wrap;gap:10px}.keys .mag{flex:1 1 auto}
-.bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}
-.step{display:flex;align-items:center;gap:10px;flex:1 1 240px}
-.step .mag{width:48px;padding:0;font-size:26px}
-#at{flex:1;text-align:center;font:18px/1.2 var(--hand)}
-.tog{display:flex;gap:10px;align-items:center}
-.tog .mag{min-height:44px;padding:0 16px;font-size:15px;color:var(--grey)}
-.tog .mag:has(input:checked){color:var(--blue);background:radial-gradient(130% 160% at 30% 15%,#fff,#eceef0 55%,#c8cdd3)}
-.tog .mag:has(input:checked)::before{content:"✓\00a0"}
-.trend{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;padding:10px 0;border-top:1px solid var(--line)}
-.trend small{display:block;color:var(--grey);font-size:14px}
-.spark{width:120px;height:40px;overflow:visible}
-#histNote{margin-top:0}#clear{margin-top:12px}
-.head{display:flex;align-items:center;flex-wrap:wrap;gap:8px 22px;margin-top:30px}
-.score{position:relative;font:clamp(52px,11vw,76px)/1 var(--marker);padding:10px 24px}
-.score::after{content:"";position:absolute;inset:0 -4px;border:3px solid var(--red);border-radius:52% 46% 50% 44%/56% 48% 52% 46%;transform:rotate(-5deg);animation:pop .4s .3s both}
-.head span:last-child{font:24px/1.15 var(--hand);max-width:14ch}
-h2{font:clamp(26px,5vw,32px)/1.1 var(--marker);margin:38px 0 14px}
-#top{list-style:none;counter-reset:n;padding:0;margin:0}
-#top li{counter-increment:n;position:relative;padding-left:48px;margin:0 0 14px;max-width:64ch;font:19px/1.45 var(--hand);animation:fade .45s calc(var(--i,0) * 90ms) both}
-#top li::before{content:counter(n);position:absolute;left:0;top:-1px;width:34px;height:34px;border:2.5px solid var(--red);border-radius:50% 46% 52% 48%;color:var(--red);font:19px/30px var(--marker);text-align:center}
-#top b{font-family:"Atkinson Hyperlegible",sans-serif}
-#top small{color:var(--red);font:700 14px "Atkinson Hyperlegible",sans-serif;white-space:nowrap}
-#top .more{display:block;margin-top:6px}
-.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:16px 0 10px;border-top:1px solid var(--line);animation:fade .45s calc(var(--i) * 70ms) both}
-.val{font:28px/1.15 var(--marker)}
-.row small{color:var(--grey);font-size:14px;white-space:nowrap}
-.chip{display:flex;align-items:center;gap:4px;align-self:start;font:700 18px/1 var(--hand);white-space:nowrap}
-.mk{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
-.mk path{animation:ink .5s calc(var(--i) * 70ms + .3s) both}
-.ok .chip{color:var(--blue)}.fix .chip{color:var(--red)}.close .chip{color:#b3470a}.na .chip,.skip .chip{color:var(--grey)}
-.row p{grid-column:1/-1;margin:6px 0 2px;max-width:62ch;font:19px/1.4 var(--hand);color:#2b2f36}
-.row button{grid-column:1/-1;justify-self:start;min-height:44px;padding:0;border:0;background:none;color:var(--blue);font:700 15px "Atkinson Hyperlegible",sans-serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
-.note{color:var(--grey);font-size:14px;max-width:68ch;margin-top:24px}
-.warn{margin:18px 0 0;max-width:62ch;padding:2px 0 2px 14px;border-left:3px solid var(--blue);font:18px/1.4 var(--hand);color:#2b2f36}
-.row .cf{display:block}.fix .gap{color:var(--red)}.close .gap{color:#b3470a}
-details{position:relative;margin:44px 0 0;max-width:520px;padding:18px 22px 12px;background:linear-gradient(#fff3a8,#ffe46b);color:#2b2a1f;transform:rotate(-1.2deg);font:18px/1.45 var(--hand);
-  box-shadow:0 2px 3px rgba(0,0,0,.1),0 14px 20px rgba(60,40,0,.18);animation:stick .55s 1.8s both}
-details::before{content:"";position:absolute;top:-12px;left:50%;width:92px;height:24px;margin-left:-46px;background:rgba(255,255,255,.6);transform:rotate(2deg)}
-summary{min-height:44px;display:flex;align-items:center;font:20px var(--marker);cursor:pointer}
-details ul{padding-left:1.1em;margin:6px 0}details li{margin-bottom:6px}
-@keyframes lift{from{opacity:0;transform:translateY(28px)}}
-@keyframes drop{from{opacity:0;transform:translate(-50%,-28px)}}
-@keyframes write{from{clip-path:inset(0 100% 0 0)}}
+.deck{display:flex;flex-direction:column;gap:12px;padding:12px 16px 16px;background:var(--panel);border-block:1px solid var(--line)}
+
+/* status + progress */
+#status{margin:0;font-size:14px;color:var(--steel)}
+progress{display:block;width:100%;height:3px;margin-top:8px;border:0;border-radius:2px;background:var(--line);-webkit-appearance:none;appearance:none;overflow:hidden}
+progress::-webkit-progress-bar{background:var(--line)}
+progress::-webkit-progress-value{background:var(--amber)}
+progress::-moz-progress-bar{background:var(--amber)}
+
+/* readouts above the timeline */
+#nav{display:grid;gap:10px}
+.readout{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;font-size:12px;color:var(--steel)}
+.readout b{margin-left:5px;color:var(--chalk);font-size:15px;font-weight:600;font-stretch:85%;font-variant-numeric:tabular-nums}
+.key::before{content:"";display:inline-block;width:14px;height:2px;margin-right:6px;border-radius:1px;vertical-align:middle;background:var(--elbow)}
+.key.knee::before{background:var(--knee)}
+#atPhase{margin-left:auto;color:var(--chalk);font-size:14px;font-weight:600}
+#atPhase:not(:empty)::before{content:"";display:inline-block;width:7px;height:7px;margin-right:8px;background:var(--amber);transform:rotate(45deg) translateY(-1px)}
+
+/* the timeline: elbow and knee curves, keyframes, and the range input as the playhead */
+.tl{position:relative;height:76px;border:1px solid var(--line);border-radius:4px;background:#0E1219}
+.tl-in,.tl-hover{position:absolute;inset:0 7px;pointer-events:none}
+.tl-plot{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tl-plot path{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.tl-plot line{stroke-width:1;vector-effect:non-scaling-stroke}
+.tl-tick{position:absolute;left:3px;transform:translateY(-115%);font-size:11px;line-height:1;color:var(--dim)}
+.kf{position:absolute;top:0;bottom:0;width:0}
+.kf::after{content:"";position:absolute;top:0;bottom:12px;left:-.5px;width:1px;background:var(--line-2)}
+.kf::before{content:"";position:absolute;bottom:4px;left:-4px;width:8px;height:8px;background:var(--steel);transform:rotate(45deg)}
+.kf.on::before{background:var(--amber)}.kf.on::after{background:rgba(245,158,11,.55)}
+.tl-hover i{position:absolute;top:0;bottom:0;width:1px;background:rgba(241,245,249,.3)}
+#tlTip{position:absolute;top:6px;padding:3px 7px;border:1px solid var(--line-2);border-radius:4px;background:var(--raise);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--steel)}
+#tlTip b{color:var(--chalk);font-weight:600}
+#tlTip>span{margin-left:12px}
+#scrub{position:absolute;inset:0;width:100%;height:100%;margin:0;background:transparent;-webkit-appearance:none;appearance:none;cursor:ew-resize}
+#scrub::-webkit-slider-runnable-track{height:100%;background:transparent}
+#scrub::-moz-range-track{height:100%;background:transparent}
+#scrub::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:74px;border:0;
+  background:linear-gradient(var(--chalk),var(--chalk)) 50% 0/10px 4px no-repeat,linear-gradient(90deg,transparent 6px,var(--chalk) 6px 8px,transparent 8px)}
+#scrub::-moz-range-thumb{width:14px;height:74px;border:0;border-radius:0;
+  background:linear-gradient(var(--chalk),var(--chalk)) 50% 0/10px 4px no-repeat,linear-gradient(90deg,transparent 6px,var(--chalk) 6px 8px,transparent 8px)}
+
+/* deck controls */
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.step{display:flex;gap:6px}
+.keys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;flex:1 1 100%;order:3}
+.keys .btn::before{content:"";flex:none;width:7px;height:7px;background:var(--dim);transform:rotate(45deg)}
+.keys .btn.on{border-color:var(--amber);background:rgba(245,158,11,.1)}
+.keys .btn.on::before{background:var(--amber)}
+.tog{display:flex;gap:16px;margin-left:auto}
+.tog label{display:inline-flex;align-items:center;gap:8px;min-height:40px;font-size:13px;color:var(--steel);cursor:pointer}
+.tog input{display:grid;place-content:center;width:16px;height:16px;margin:0;border:1.5px solid var(--steel);border-radius:3px;-webkit-appearance:none;appearance:none;cursor:pointer}
+.tog input:checked{background:var(--chalk);border-color:var(--chalk)}
+.tog input:checked::after{content:"";width:8px;height:4px;border-left:2px solid var(--room);border-bottom:2px solid var(--room);transform:translateY(-1px) rotate(-45deg)}
+
+/* what it measures, shown until a clip is analysed */
+#nav:not([hidden])~.phases{display:none}
+.phases p{margin:0 0 14px;font-size:13px;color:var(--steel)}
+.phases ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px;margin:0;padding:0;list-style:none}
+.phases li{position:relative;padding-top:14px;border-top:1px solid var(--line-2);font-size:13px;line-height:1.4;color:var(--steel)}
+.phases li::before{content:"";position:absolute;top:-4.5px;left:0;width:8px;height:8px;background:var(--steel);transform:rotate(45deg)}
+.phases b{display:block;margin-bottom:2px;color:var(--chalk);font-size:14px;font-weight:600}
+
+/* the empty viewfinder */
+.vf text{font-family:var(--font)}
+.vf .draw{animation:ink .5s calc(.15s + var(--d,0) * .09s) cubic-bezier(.5,0,.3,1) both}
+.vf .pop{animation:pop .35s calc(.15s + var(--d,0) * .09s) both}
+
+/* sidebar */
+.side{padding:4px 0 0}
+.side:has(#report:not([hidden])) .lead{display:none}
+.lead{margin:0 0 20px;max-width:46ch;font-size:17px;line-height:1.5}
+h2{margin:0 0 12px;font-size:15px;font-weight:650;line-height:1.3}
+.blk{margin-top:24px;padding-top:20px;border-top:1px solid var(--line)}
+.sum{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px}
+.score{margin:0;font-size:56px;font-weight:600;font-stretch:80%;line-height:1;letter-spacing:-.02em}
+.score small{font-size:inherit;font-weight:500;color:var(--steel)}
+.sum p:last-child{margin:0;color:var(--steel)}
+.notes{margin:14px 0 0;padding:0;list-style:none;max-width:62ch;font-size:13px;color:var(--steel)}
+.notes li{position:relative;margin:4px 0;padding-left:14px}
+.notes li::before{content:"";position:absolute;left:2px;top:.62em;width:4px;height:4px;border-radius:50%;background:var(--dim)}
+.note{max-width:62ch;margin:0;font-size:13px;color:var(--steel)}
+.foot{margin-top:24px}
+
+/* fix these first */
+.fixes{display:grid;gap:10px;margin:0;padding:0;list-style:none;counter-reset:fx}
+.fx{position:relative;padding:14px 16px 16px 50px;border:1px solid var(--line);border-radius:6px;background:var(--raise);counter-increment:fx}
+.fx::before{content:counter(fx);position:absolute;left:16px;top:12px;font-size:28px;font-weight:600;font-stretch:75%;line-height:1;color:var(--steel)}
+.fx.none{padding-left:16px;color:var(--steel)}.fx.none::before{content:none}
+.fx-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.fx-head b{font-size:17px;font-weight:600}
+.gap{color:var(--off-ink);font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
+.fx p{margin:6px 0 0;max-width:62ch}
+.fx .more{font-size:14px;color:var(--steel)}
+.fx .more b{color:var(--chalk);font-weight:600}
+.fx .also{font-size:13px;color:var(--steel)}
+.fx .btn{margin-top:12px}
+
+/* every measurement */
+.rows{border-bottom:1px solid var(--line)}
+.m{border-top:1px solid var(--line)}
+.m summary{display:grid;grid-template-columns:6.5rem minmax(0,1fr) auto;grid-template-areas:"name name st" "val bar bar";align-items:center;gap:8px 14px;padding:12px 0;list-style:none;cursor:pointer}
+.m summary::-webkit-details-marker{display:none}
+.m summary:focus-visible{outline-offset:-2px}
+.m-name{grid-area:name;font-weight:500}
+.st{grid-area:st;display:flex;align-items:center;gap:7px;font-size:13px;color:var(--steel);white-space:nowrap}
+.st i{flex:none;width:9px;height:9px;border-radius:50%}
+.st::after{content:"";width:6px;height:6px;margin:0 2px 3px 6px;border-right:1.5px solid var(--dim);border-bottom:1.5px solid var(--dim);transform:rotate(45deg);transition:transform .15s}
+.m[open] .st::after{margin-bottom:-3px;transform:rotate(-135deg)}
+.ok .st i{background:var(--ok)}
+.fix .st{color:var(--chalk)}
+.fix .st i{width:10px;border-radius:0;background:var(--off);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.close .st i{border:1.5px solid var(--steel);background:linear-gradient(90deg,var(--steel) 50%,transparent 50%)}
+.skip .st i,.na .st i{border:1.5px solid var(--dim)}
+.m-val{grid-area:val;align-self:start;font-size:22px;font-weight:600;font-stretch:80%;line-height:1.05;font-variant-numeric:tabular-nums}
+.m-val small{display:block;margin-top:3px;font-size:12px;font-weight:400;font-stretch:100%;line-height:1.2;color:var(--steel)}
+.bar{grid-area:bar;position:relative;height:32px;margin-right:4px}
+.bar::before{content:"";position:absolute;inset:9px 0 auto;height:2px;border-radius:1px;background:var(--line-2)}
+.band,.mz{position:absolute;top:6px;height:8px}
+.band{border-radius:2px;background:#125043}
+.mz{background:#3A424F;clip-path:inset(0 1px)}
+.na .band{opacity:.35}
+.mk{position:absolute;top:2px;width:3px;height:16px;margin-left:-1.5px;border-radius:1.5px;background:currentColor;box-shadow:0 0 0 2px var(--panel);color:var(--chalk)}
+.ok .mk{color:var(--ok)}.fix .mk{color:var(--off)}.skip .mk{color:var(--dim)}
+.mk.past::after{content:"";position:absolute;top:4px;border:4px solid transparent}
+.mk.lo::after{right:5px;border-right-color:currentColor}.mk.hi::after{left:5px;border-left-color:currentColor}
+.edge{position:absolute;bottom:0;transform:translateX(-50%);font-size:11px;font-weight:500;line-height:1;white-space:nowrap;color:var(--steel);font-variant-numeric:tabular-nums}
+.m-more{padding:0 0 16px}
+.m-more p{margin:0;max-width:62ch;font-size:14px}
+.m-more dl{display:flex;flex-wrap:wrap;gap:6px 20px;margin:10px 0 12px;font-size:13px}
+.m-more dl div{display:flex;gap:6px}
+.m-more dt{color:var(--steel)}
+.m-more dd{margin:0;font-variant-numeric:tabular-nums}
+
+/* across your shots */
+.tt{width:100%;margin-top:10px;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.tt th,.tt td{padding:8px 10px 8px 0;border-top:1px solid var(--line);text-align:left;vertical-align:middle}
+.tt thead th{padding-top:0;border-top:0;font-size:12px;font-weight:500;white-space:nowrap;color:var(--steel)}
+.tt td:nth-child(n+3){white-space:nowrap}
+.tt tbody th{font-weight:500}
+.tt td:last-child{width:96px;padding-right:0}
+.spark{display:block;width:96px;height:32px;overflow:visible}
+#clear{margin-top:14px}
+
+/* how to film it */
+.guide{border-top:1px solid var(--line)}
+#report:not([hidden])+.guide{margin-top:24px}
+.guide summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;font-weight:650;list-style:none;cursor:pointer}
+.guide summary::-webkit-details-marker{display:none}
+.guide summary::after{content:"";width:7px;height:7px;margin:0 4px 4px 0;border-right:1.5px solid var(--steel);border-bottom:1.5px solid var(--steel);transform:rotate(45deg);transition:transform .15s}
+.guide[open] summary::after{margin-bottom:-4px;transform:rotate(-135deg)}
+.guide ul{margin:0;padding:0;list-style:none}
+.guide li{max-width:62ch;padding:10px 0;border-top:1px solid var(--line);font-size:14px;color:var(--steel)}
+.guide li b{color:var(--chalk);font-weight:600}
+
 @keyframes ink{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
-@keyframes fade{from{opacity:0;transform:translateY(8px)}}
 @keyframes pop{from{opacity:0}}
-@keyframes stick{from{opacity:0;transform:rotate(-7deg) translateY(-14px) scale(1.04)}}
-@media(max-width:600px){body{padding-top:34px}.board{padding-top:54px}.court{opacity:.45}}
+
+@media(min-width:420px){.keys{grid-template-columns:repeat(4,minmax(0,1fr))}.keys .btn{padding:0 8px}}
+@media(max-width:419px){.tt .sd{display:none}}
+@media(min-width:560px){.phases ol{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:720px){
+  .work{padding:20px 20px 40px}
+  .film{margin:0}
+  .stage{height:min(calc((100vw - 40px) / var(--ar,1.19)),60vh);border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0}
+  .deck{border:1px solid var(--line);border-radius:0 0 8px 8px}
+  .side{padding:20px 22px 24px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+  .controls{width:auto;flex-wrap:nowrap;margin-left:auto}
+  .controls .primary{order:0;flex:none;min-height:40px;font-size:14px}
+  .seg{flex:none}
+  .keys{flex:0 1 auto;order:0;display:flex}
+}
+@media(min-width:1080px){
+  .masthead{position:sticky;top:0;z-index:5;height:56px;padding:0 20px;background:var(--room)}
+  .work{grid-template-columns:minmax(0,3fr) minmax(380px,2fr);align-items:start}
+  .stage{height:62vh}
+}
+@media(min-width:1080px) and (min-height:680px){
+  .film{position:sticky;top:76px;display:flex;flex-direction:column;height:calc(100dvh - 96px)}
+  .stage{flex:1 1 0;height:auto;min-height:260px}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="board">
-  <header class="top">
-    <svg class="court" viewBox="0 0 300 220" aria-hidden="true" fill="none" stroke="#b6c4d6" stroke-width="3">
-      <path d="M0 2H300M112 2v120h76V2M30 2v50a120 120 0 0 0 240 0V2M128 16h44"/><circle cx="150" cy="28" r="9"/><circle cx="150" cy="122" r="34"/>
-    </svg>
-    <h1>Shot Form Lab</h1>
-    <svg class="swoosh" viewBox="0 0 300 16" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 11C70 3 170 2 296 8"/></svg>
-    <p>Film one jump shot side-on from your shooting-hand side (most accurate) or from 45° in front, whole body in frame. You get your angles, how they compare with typical pro ranges, and what to fix first.</p>
-    <div class="controls">
-      <label class="mag red off" id="pickBtn"><input class="sr" type="file" id="file" accept="video/*" disabled>Record or choose a video</label>
-      <div class="seg" role="radiogroup" aria-label="Shooting hand">
-        <label class="mag"><input class="sr" type="radio" name="hand" value="right" checked>Right hand</label>
-        <label class="mag"><input class="sr" type="radio" name="hand" value="left">Left hand</label>
-      </div>
+<header class="masthead">
+  <h1 class="brand">Shot Form Lab</h1>
+  <div class="controls">
+    <div class="seg" role="radiogroup" aria-label="Shooting hand">
+      <label><input class="sr" type="radio" name="hand" value="right" checked>Right hand</label>
+      <label><input class="sr" type="radio" name="hand" value="left">Left hand</label>
     </div>
-  </header>
+    <label class="btn primary off" id="pickBtn"><input class="sr" type="file" id="file" accept="video/*" disabled>Record or choose a video</label>
+  </div>
+</header>
 
-  <main>
+<main class="work">
+  <section class="film" aria-label="Your clip">
     <div class="stage" id="stage">
-      <svg id="empty" class="sketch" viewBox="0 0 300 375" role="img" aria-label="Marker sketch of a shooter at the set point, marking the elbow and knee angles the app measures">
+      <svg id="empty" class="vf" viewBox="0 0 440 370" role="img" aria-label="Viewfinder showing a shooter side-on at the set point, whole body in frame, with the elbow and knee angles the app measures">
         <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-          <path style="--d:0" pathLength="1" d="M12 338H288" stroke="#9aa3ad" stroke-width="3"/>
-          <path style="--d:1" pathLength="1" d="M262 28v74" stroke="#1d1f22" stroke-width="5"/>
-          <path style="--d:1.5" pathLength="1" d="M226 92h34" stroke="#e8590c" stroke-width="5"/>
-          <path style="--d:2" pathLength="1" d="M230 95l5 20m8-20v20m8-20l-4 20" stroke="#9aa3ad" stroke-width="2"/>
-          <path style="--d:3" pathLength="1" d="M140 200L160 262L134 322" stroke="#9aa3ad" stroke-width="8"/>
-          <path style="--d:4" pathLength="1" d="M146 112L166 140L176 52" stroke="#9aa3ad" stroke-width="7"/>
-          <path style="--d:5" pathLength="1" d="M146 110L140 200" stroke="#1d1f22" stroke-width="9"/>
-          <circle style="--d:5.5" pathLength="1" cx="150" cy="80" r="16" stroke="#1d1f22" stroke-width="6"/>
-          <path style="--d:6" pathLength="1" d="M140 200L172 262L146 324L170 327" stroke="#1d1f22" stroke-width="8"/>
-          <path style="--d:7" pathLength="1" d="M146 110L190 112L190 56" stroke="#d62828" stroke-width="8"/>
-          <path style="--d:8.5" pathLength="1" d="M176 112A14 14 0 0 1 190 98M164.7 247.8A16 16 0 0 0 165.8 276.8" stroke="#d62828" stroke-width="2.5"/>
-          <path style="--d:9.5" pathLength="1" d="M190 22Q214-6 240 86" stroke="#1f4fd1" stroke-width="2.5"/>
+          <path class="pop" stroke="#64748B" stroke-width="2" d="M70 26V8h18M249 8h18v18M267 338v18h-18M88 356H70v-18"/>
+          <path class="draw" style="--d:0" pathLength="1" d="M92 338H246" stroke="#2E374C" stroke-width="2"/>
+          <path class="draw" style="--d:1" pathLength="1" d="M140 200L160 262L134 322" stroke="#64748B" stroke-width="3"/>
+          <path class="draw" style="--d:2" pathLength="1" d="M140 200L172 262L146 324L170 327" stroke="#F1F5F9" stroke-width="3"/>
+          <path class="draw" style="--d:3" pathLength="1" d="M140 200L146 110" stroke="#F1F5F9" stroke-width="3"/>
+          <circle class="draw" style="--d:3.5" pathLength="1" cx="150" cy="80" r="16" stroke="#F1F5F9" stroke-width="3"/>
+          <path class="draw" style="--d:4" pathLength="1" d="M146 112L166 140L176 52" stroke="#64748B" stroke-width="3"/>
+          <path class="draw" style="--d:5" pathLength="1" d="M146 110L190 112L190 56" stroke="#F59E0B" stroke-width="4"/>
+          <circle class="draw" style="--d:6" pathLength="1" cx="186" cy="38" r="15" stroke="#F59E0B" stroke-width="2"/>
+          <path class="draw" style="--d:7" pathLength="1" d="M176 112A14 14 0 0 1 190 98" stroke="#D97706" stroke-width="2"/>
+          <path class="draw" style="--d:7" pathLength="1" d="M164.7 247.8A16 16 0 0 0 165.8 276.8" stroke="#3B82F6" stroke-width="2"/>
         </g>
-        <g class="pop" style="--d:8"><circle cx="186" cy="38" r="15" fill="#e8590c" stroke="#1d1f22" stroke-width="3"/><path d="M171 38h30M186 23v30" stroke="#1d1f22" stroke-width="2" fill="none"/></g>
-        <g class="pop" style="--d:10.5" font-family="Kalam,cursive" font-size="16" font-weight="700">
-          <text x="200" y="130" fill="#d62828">elbow ≈ 90°</text>
-          <text x="184" y="268" fill="#d62828">knee bend</text>
-          <text x="164" y="46" text-anchor="end" fill="#1f4fd1">guide hand</text>
-          <text x="170" y="16" text-anchor="end" fill="#1f4fd1">release + snap</text>
+        <g class="pop" style="--d:6.5" fill="#000" stroke-width="2">
+          <circle cx="146" cy="110" r="3.5" stroke="#F59E0B"/><circle cx="190" cy="112" r="3.5" stroke="#F59E0B"/><circle cx="190" cy="56" r="3.5" stroke="#F59E0B"/>
+          <circle cx="140" cy="200" r="3.5" stroke="#F1F5F9"/><circle cx="172" cy="262" r="3.5" stroke="#F1F5F9"/><circle cx="146" cy="324" r="3.5" stroke="#F1F5F9"/>
+        </g>
+        <g class="pop" style="--d:8.5">
+          <path d="M197 104H290M182 262H290" stroke="#2E374C" stroke-width="1"/>
+          <rect x="290" y="88" width="122" height="32" rx="4" fill="#131822" stroke="#2E374C"/>
+          <rect x="290" y="246" width="122" height="32" rx="4" fill="#131822" stroke="#2E374C"/>
+          <path d="M302 104h14" stroke="#D97706" stroke-width="2" stroke-linecap="round"/><path d="M302 262h14" stroke="#3B82F6" stroke-width="2" stroke-linecap="round"/>
+          <text x="324" y="108.5" font-size="13" fill="#94A3B8">Elbow</text><text x="400" y="109.5" font-size="16" font-weight="600" font-stretch="85%" fill="#F1F5F9" text-anchor="end">87°</text>
+          <text x="324" y="266.5" font-size="13" fill="#94A3B8">Knee</text><text x="400" y="267.5" font-size="16" font-weight="600" font-stretch="85%" fill="#F1F5F9" text-anchor="end">130°</text>
         </g>
       </svg>
       <video id="vid" playsinline muted preload="auto"></video>
       <canvas id="cv" aria-hidden="true"></canvas>
     </div>
-    <p id="status" role="status">Loading…</p>
-    <progress id="prog" max="1" value="0"></progress>
 
-    <div id="nav" hidden>
-      <input type="range" id="scrub" min="0" max="1" value="0" aria-label="Scrub through the shot frame by frame">
-      <div class="bar">
-        <div class="step"><button class="mag" data-step="-1" aria-label="Previous frame">‹</button><span id="at"></span><button class="mag" data-step="1" aria-label="Next frame">›</button></div>
-        <div class="tog"><label class="mag"><input class="sr" type="checkbox" id="skel" checked>Skeleton</label><label class="mag"><input class="sr" type="checkbox" id="angles" checked>Angles</label></div>
+    <div class="deck">
+      <div><p id="status" role="status">Loading…</p><progress id="prog" max="1" value="0"></progress></div>
+
+      <div id="nav" hidden>
+        <div class="readout">
+          <span>Frame<b id="atFrame"></b></span>
+          <span>Time<b id="atTime"></b></span>
+          <span class="key">Elbow<b id="atElbow"></b></span>
+          <span class="key knee">Knee<b id="atKnee"></b></span>
+          <span id="atPhase"></span>
+        </div>
+        <div class="tl">
+          <div class="tl-in" id="tl"></div>
+          <div class="tl-hover" id="tlHover" hidden><i></i><span id="tlTip"></span></div>
+          <input type="range" id="scrub" min="0" max="1" value="0" aria-label="Scrub through the shot frame by frame">
+        </div>
+        <div class="ctl">
+          <div class="step"><button class="btn icon" data-step="-1" aria-label="Previous frame">‹</button><button class="btn icon" data-step="1" aria-label="Next frame">›</button></div>
+          <div class="keys" role="group" aria-label="Jump to a key moment">
+            <button class="btn" data-k="dip">Dip</button><button class="btn" data-k="set">Set point</button><button class="btn" data-k="release">Release</button><button class="btn" data-k="snap">Follow-through</button>
+          </div>
+          <div class="tog"><label><input type="checkbox" id="skel" checked>Skeleton</label><label><input type="checkbox" id="angles" checked>Angles</label></div>
+        </div>
       </div>
-      <div class="keys">
-        <button class="mag" data-k="dip">Dip</button><button class="mag" data-k="set">Set point</button><button class="mag" data-k="release">Release</button><button class="mag" data-k="snap">Follow-through</button>
+
+      <div class="phases">
+        <p>It finds four moments in your shot and measures each one.</p>
+        <ol>
+          <li><b>Dip</b>Knee bend</li>
+          <li><b>Set point</b>Elbow angle and alignment</li>
+          <li><b>Release</b>Arm extension, release height, guide hand, timing, lean</li>
+          <li><b>Follow-through</b>Wrist snap and how long you hold it</li>
+        </ol>
       </div>
     </div>
+  </section>
+
+  <aside class="side" aria-label="Diagnosis">
+    <p class="lead">Film one jump shot side-on from your shooting-hand side (most accurate) or from 45° in front, whole body in frame. You get your angles, how they compare with typical pro ranges, and what to fix first.</p>
 
     <section id="report" hidden>
-      <div class="head"><span class="score" id="score"></span><span>measurements on target</span></div>
-      <p class="warn" id="warn" hidden></p>
-      <h2>Fix these first</h2>
-      <ol id="top"></ol>
-      <h2>Across your shots</h2>
-      <p class="note" id="histNote"></p>
-      <div id="trend"></div>
-      <button class="mag" id="clear" hidden>Clear saved shots</button>
-      <h2>Every measurement</h2>
-      <div id="rows"></div>
-      <p class="note">Pro ranges are typical values from shooting coaching and biomechanics studies, not measurements of any one player. To compare with a specific player, run a side-on clip of their shot through here and read their numbers. Hand and wrist points from a phone video are approximate; trust trends over several shots more than any single number.</p>
+      <div class="sum"><p class="score" id="score"></p><p>measurements on target</p></div>
+      <ul class="notes" id="warn" hidden></ul>
+      <section class="blk"><h2>Fix these first</h2><ol class="fixes" id="top"></ol></section>
+      <section class="blk"><h2>Every measurement</h2><div class="rows" id="rows"></div></section>
+      <section class="blk">
+        <h2>Across your shots</h2>
+        <p class="note" id="histNote"></p>
+        <div id="trend"></div>
+        <button class="btn" id="clear" hidden>Clear saved shots</button>
+      </section>
+      <p class="note foot">Pro ranges are typical values from shooting coaching and biomechanics studies, not measurements of any one player. To compare with a specific player, run a side-on clip of their shot through here and read their numbers. Hand and wrist points from a phone video are approximate; trust trends over several shots more than any single number.</p>
     </section>
 
-    <details>
+    <details class="guide" id="guide" open>
       <summary>How to film it</summary>
       <ul>
-        <li>Phone still and level (tripod, or propped on a bag), 3–5 m away, about waist height.</li>
-        <li>Side-on from your shooting-hand side gives the truest angles. 45° in front of your shooting hand also checks elbow alignment, with wider margins. Feet to ball stay in frame.</li>
-        <li>Pick the hand you shoot with. Selfie-camera videos can be mirrored, which swaps hands.</li>
-        <li>One shot per clip. Start just before the dip, keep filming 1 s after the release.</li>
-        <li>Normal Video, not Slo-mo: slow motion stretches the timing numbers. Good light helps.</li>
+        <li><b>Phone still and level</b> (tripod, or propped on a bag), 3–5 m away, about waist height.</li>
+        <li><b>Side-on from your shooting-hand side</b> gives the truest angles. 45° in front of your shooting hand also checks elbow alignment, with wider margins. Feet to ball stay in frame.</li>
+        <li><b>Pick the hand you shoot with.</b> Selfie-camera videos can be mirrored, which swaps hands.</li>
+        <li><b>One shot per clip.</b> Start just before the dip, keep filming 1 s after the release.</li>
+        <li><b>Normal Video, not Slo-mo:</b> slow motion stretches the timing numbers. Good light helps.</li>
       </ul>
     </details>
-  </main>
-</div>
+  </aside>
+</main>
 
 <script type="module" src="src/app.js"></script>
 </body>
