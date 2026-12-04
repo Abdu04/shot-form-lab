@@ -6,6 +6,7 @@ import { grade, rank, summary } from '../src/scoring.js';
 import { trends } from '../src/history.js';
 import { analyze } from '../src/analyze.js';
 import { ms } from './fixtures/readings.js';
+import { RULES } from '../src/rules.js';
 import { shot, DT } from './fixtures/shot.js';
 
 test('rows show every status with its chip and gap', () => {
@@ -48,6 +49,15 @@ test('readings split into the number and its words', () => {
   assert.deepEqual(splitShown('0.43 s'), ['0.43 s', '']);
   assert.deepEqual(splitShown('0.12 s before peak'), ['0.12 s', 'before peak']);
   assert.deepEqual(splitShown('—'), ['—', '']);
+});
+
+test('a reading that rounds to zero has no direction', () => {
+  const show = (/** @type {string} */ k, /** @type {number} */ v) => RULES.find(r => r.id === k).show(v);
+  assert.equal(show('alignment', 0.3), '0°');
+  assert.equal(show('alignment', -4), '4° in');
+  assert.equal(show('timing', -0.001), '0.00 s at peak');
+  assert.equal(show('timing', -0.05), '0.05 s before peak');
+  assert.equal(show('timing', 0.08), '0.08 s after peak');
 });
 
 test('timeline draws both curves, breaks them at gaps, and marks each phase in order', () => {

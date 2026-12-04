@@ -73,7 +73,7 @@ export const RULES = [
     drill: "Guide-hand-off shots: 10 from 2 m. Set the ball with both hands, then let the guide hand come off as you shoot, fingers up, and keep it still. Cue: 'side of the ball, not behind it.'",
     good: 'Guide hand stays quiet.' },
   { id: 'timing', name: 'Release timing', impact: 2, lo: -Infinity, hi: 0.05, u: 0.05, plane: null, unit: ' s', part: 'feet',
-    show: v => (v > 0 ? `${v.toFixed(2)} s after peak` : `${(-v).toFixed(2)} s before peak`), target: 'at or before the top',
+    show: v => { const s = Math.abs(v).toFixed(2); return +s ? `${s} s ${v > 0 ? 'after' : 'before'} peak` : `${s} s at peak`; }, target: 'at or before the top',
     high: 'You release on the way down. Start the shot earlier so the ball leaves at or just before the top of your jump.',
     why: 'Releasing on the way down wastes your jump, so your arms must make up the power and the shot comes out flat or short.',
     drill: "Up-together shots: 10 from 3 m where the ball starts rising as your heels leave the floor and is gone before you reach the top. Cue: 'ball up as you go up.'",

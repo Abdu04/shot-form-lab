@@ -309,7 +309,9 @@ const imageName = () => { const i = +scrub.value; return `shot-form-lab-${today(
 /** @returns {Promise<Blob | null>} */
 async function frameImage() {
   if (!res || !frames.length) return null;
-  const r = res, i = +scrub.value, w = cv.width, h = cv.height, u = Math.max(w, h) / 720; // u: the overlay as on a mid-size screen
+  // at least FRAME_MAX_SIDE on the long side, so a low-resolution clip still gives crisp lines and caption text
+  const r = res, i = +scrub.value, k = Math.max(1, FRAME_MAX_SIDE / Math.max(cv.width, cv.height));
+  const w = Math.round(cv.width * k), h = Math.round(cv.height * k), u = Math.max(w, h) / 720; // u: the overlay as on a mid-size screen
   const out = document.createElement('canvas'), x = out.getContext('2d'), ov = document.createElement('canvas');
   Object.assign(ov, { width: w, height: h });
   const o = ov.getContext('2d');
@@ -338,7 +340,10 @@ async function frameImage() {
   return new Promise(ok => out.toBlob(ok, 'image/png'));
 }
 const canShare = 'share' in navigator;
-$('share').querySelector('.lbl').textContent = canShare ? 'Share' : 'Copy summary';
+if (!canShare) { // no share sheet here (most desktop browsers): copy the summary instead, with a copy icon
+  $('share').querySelector('.lbl').textContent = 'Copy summary';
+  $('share').querySelector('path').setAttribute('d', 'M5.5 5.5V3a1 1 0 0 1 1-1H13a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-2.5M3 5.5h6.5a1 1 0 0 1 1 1V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1z');
+}
 $('share').onclick = async () => {
   if (!res) return;
   const text = shotSummary(res.metrics, res.focus, summary(res.metrics)), b = $('share');
