@@ -3,136 +3,171 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#6b4429">
 <title>Shot Form Lab</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Kalam:wght@400;700&family=Permanent+Marker&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a coach on the baseline: short, direct, encouraging
-   IDEA: a coach's clipboard with your shot frozen on it
-   PICTURE: your own clip with a tracked skeleton; a sketched shooter before you load one
-   COLOUR and TYPE: basketball orange field, court-dark stage, ink; Oswald like jersey lettering + Inter
-   LAYOUT: one phone-width column: title band, stage, key moments, report */
-:root{color-scheme:light dark;--bg:light-dark(#fffdfb,#15110e);--ink:light-dark(#1a140f,#f3ede6);--mute:light-dark(#62574d,#b3a79b);--line:light-dark(#eadfd3,#2e2620);--ball:#e8590c;--court:#1b1511}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* IDEA: a coach's dry-erase clipboard. Hardboard behind, metal clip on top, whiteboard with a printed half-court.
+   TYPE: Permanent Marker for what the coach writes big, Kalam for the coach's notes, Atkinson Hyperlegible for print.
+   COLOUR: whiteboard white and marker black dominate; dry-erase red is the one sharp accent, blue marks what's good.
+   MOTION: one load sequence: board lifts, clip drops, title is written, the sketch draws itself; report rows ink in. */
+:root{color-scheme:light;--ink:#1d1f22;--red:#d62828;--blue:#1f4fd1;--orange:#e8590c;--grey:#5f6670;--line:#d5dae0;--hand:Kalam,"Comic Sans MS",cursive;--marker:"Permanent Marker",Impact,cursive}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-.band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
-.wrap{max-width:860px;margin:auto}
-h1,h2,.num{font-family:Oswald,Impact,sans-serif;font-weight:600;line-height:1.05;text-wrap:balance}
-h1{font-size:clamp(36px,6vw,52px);margin:0 0 6px}
-h2{font-size:28px;margin:32px 0 8px}
-.top{background:var(--ball);color:#1a140f}
-.top p{margin:0 0 18px;max-width:60ch}
-.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:999px;background:#1a140f;color:#fff;font-weight:600;cursor:pointer}
-.btn:focus-within,.seg label:focus-within,button:focus-visible,input[type=range]:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-.top .btn:focus-within,.top .seg label:focus-within{outline-color:#fff}
-.btn.off{opacity:.55;cursor:wait}
+body{margin:0;min-height:100vh;color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip;padding:38px max(8px,3vw) 48px;
+  background:repeating-linear-gradient(93deg,rgba(0,0,0,.05) 0 2px,transparent 2px 9px),repeating-linear-gradient(2deg,rgba(255,220,180,.04) 0 1px,transparent 1px 5px),radial-gradient(120% 90% at 50% 0%,#8c5c37,#5a3920 70%,#472c18)}
+.board{position:relative;max-width:900px;margin:0 auto;padding:64px clamp(16px,4.5vw,52px) 40px;border-radius:20px;animation:lift .6s cubic-bezier(.2,.8,.2,1) both;
+  background:radial-gradient(38% 26% at 78% 34%,rgba(110,120,135,.07),transparent 70%),radial-gradient(30% 18% at 18% 72%,rgba(110,120,135,.06),transparent 70%),linear-gradient(165deg,#fff,#f4f5f2 55%,#e8eae6);
+  box-shadow:inset 0 0 0 1px #fff,inset 0 -3px 0 #d9dcd8,0 2px 0 #3a2413,0 22px 44px rgba(25,12,3,.5)}
+.board::before{content:"";position:absolute;z-index:2;top:-24px;left:50%;width:min(230px,52%);height:56px;transform:translateX(-50%);border-radius:10px 10px 16px 16px;animation:drop .45s .35s both;
+  background:radial-gradient(circle at 50% 62%,#5b6168 0 7px,#c3c8ce 8px 10px,transparent 11px),linear-gradient(#f5f7f9,#b3b9c0 42%,#eef0f2 54%,#8e959d);box-shadow:0 7px 12px rgba(0,0,0,.35),inset 0 1px 0 #fff}
+.top{position:relative}
+.top>*:not(.court){position:relative}
+.court{position:absolute;top:-30px;right:-12px;width:min(330px,72%);opacity:.65;pointer-events:none}
+h1{font:clamp(42px,9vw,70px)/1 var(--marker);margin:0;animation:write .9s .45s cubic-bezier(.5,.1,.4,1) both}
+.swoosh{display:block;width:min(360px,82%);height:16px;margin:2px 0 0 -4px;fill:none;stroke:var(--red);stroke-width:4;stroke-linecap:round}
+.swoosh path{animation:ink .45s 1.2s both}
+.top p{max-width:50ch;margin:12px 0 22px;font-size:18px;animation:fade .5s .95s both}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;animation:fade .5s 1.05s both}
+.mag{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border:0;border-radius:999px;font:700 16px "Atkinson Hyperlegible",sans-serif;color:var(--ink);cursor:pointer;transition:transform .12s;
+  background:radial-gradient(130% 160% at 30% 15%,#fff,#eceef0 55%,#c8cdd3);box-shadow:0 2px 0 rgba(0,0,0,.18),0 7px 12px rgba(20,25,35,.18),inset 0 1px 0 #fff}
+.mag:active{transform:translateY(2px)}
+.mag.red{color:#fff;font-size:17px;background:radial-gradient(130% 160% at 30% 15%,#ff7b70,#d62828 50%,#961717)}
+.mag.off{opacity:.55;cursor:wait}
+.seg{display:flex;gap:8px}
+.seg label:has(input:checked){color:#fff;background:radial-gradient(130% 160% at 30% 15%,#62676f,#1d1f22 55%,#000)}
 .sr{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
-.seg{display:flex;border:2px solid #1a140f;border-radius:999px;overflow:hidden}
-.seg label{min-height:44px;padding:0 16px;display:flex;align-items:center;cursor:pointer;font-weight:600}
-.seg label:has(input:checked){background:#1a140f;color:#fff}
-.stage{position:relative;background:var(--court);border-radius:14px;overflow:hidden;aspect-ratio:var(--ar,.8);width:min(100%,calc(68vh * var(--ar,.8)));margin:0 auto}
+.mag:focus-visible,.mag:focus-within,input[type=range]:focus-visible,summary:focus-visible,.row button:focus-visible{outline:3px dashed var(--blue);outline-offset:3px}
+main{margin-top:30px}
+.stage{position:relative;overflow:hidden;aspect-ratio:var(--ar,.8);width:min(100%,calc(64vh * var(--ar,.8)));margin:0 auto;animation:fade .5s 1.1s both}
 .stage>*{position:absolute;inset:0;width:100%;height:100%}
 .stage video,.stage canvas{object-fit:contain}
-#status{min-height:1.6em;color:var(--mute);text-align:center;margin:12px 0 6px}
-progress{display:block;width:min(100%,420px);height:6px;margin:0 auto;accent-color:var(--ball)}
-input[type=range]{width:100%;height:44px;accent-color:var(--ball)}
-.keys{display:flex;flex-wrap:wrap;gap:8px}
-.keys button,.row button{min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--ink);background:none;color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
-.keys button{flex:1 1 auto}
-.head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px}
-.score{font-size:clamp(48px,10vw,72px);color:var(--ball)}
-#top{padding-left:1.3em;margin:0}#top li{margin:0 0 10px;max-width:68ch}
-.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:16px 0;border-top:1px solid var(--line)}
-.row .val{font-size:26px;white-space:nowrap}
-.row small{color:var(--mute);font-size:14px;white-space:nowrap}
-.row p{grid-column:1/-1;margin:6px 0 8px;max-width:68ch}
-.row button{grid-column:1/-1;justify-self:start;border-width:1px}
-.chip{align-self:start;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;border:1.5px solid var(--ink)}
-.fix .chip{background:var(--ball);border-color:var(--ball);color:#1a140f}
-.na .chip{border-style:dashed;color:var(--mute);border-color:var(--mute)}
-.note{color:var(--mute);font-size:14px;max-width:68ch}
-details{margin-top:32px;border-top:1px solid var(--line);padding-top:8px}
-summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
-details li{margin-bottom:6px}
+.stage.live{background:#121315;border:7px solid #fff;border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.2),0 14px 26px rgba(0,0,0,.22)}
+.stage.live::before,.stage.live::after{content:"";position:absolute;z-index:3;top:4px;width:86px;height:24px;background:rgba(238,226,186,.78)}
+.stage.live::before{left:-22px;transform:rotate(-38deg)}.stage.live::after{right:-22px;transform:rotate(38deg)}
+.sketch :is(path,circle){animation:ink .55s calc(1.25s + var(--d,0) * .11s) both}
+.sketch .pop{animation:pop .4s calc(1.25s + var(--d,0) * .11s) both}
+#status{min-height:1.6em;color:var(--grey);text-align:center;margin:14px 0 6px;font-size:16px}
+progress{display:block;width:min(100%,420px);height:8px;margin:0 auto;accent-color:var(--red)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:6px 0;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:var(--ink)}
+input[type=range]::-moz-range-track{height:5px;border-radius:3px;background:var(--ink)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-12.5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a7f,#d62828 55%,#8f1717);box-shadow:0 3px 6px rgba(0,0,0,.35)}
+input[type=range]::-moz-range-thumb{width:30px;height:30px;border:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a7f,#d62828 55%,#8f1717);box-shadow:0 3px 6px rgba(0,0,0,.35)}
+.keys{display:flex;flex-wrap:wrap;gap:10px}.keys .mag{flex:1 1 auto}
+.head{display:flex;align-items:center;flex-wrap:wrap;gap:8px 22px;margin-top:30px}
+.score{position:relative;font:clamp(52px,11vw,76px)/1 var(--marker);padding:10px 24px}
+.score::after{content:"";position:absolute;inset:0 -4px;border:3px solid var(--red);border-radius:52% 46% 50% 44%/56% 48% 52% 46%;transform:rotate(-5deg);animation:pop .4s .3s both}
+.head span:last-child{font:24px/1.15 var(--hand);max-width:14ch}
+h2{font:clamp(26px,5vw,32px)/1.1 var(--marker);margin:38px 0 14px}
+#top{list-style:none;counter-reset:n;padding:0;margin:0}
+#top li{counter-increment:n;position:relative;padding-left:48px;margin:0 0 14px;max-width:64ch;font:19px/1.45 var(--hand);animation:fade .45s calc(var(--i,0) * 90ms) both}
+#top li::before{content:counter(n);position:absolute;left:0;top:-1px;width:34px;height:34px;border:2.5px solid var(--red);border-radius:50% 46% 52% 48%;color:var(--red);font:19px/30px var(--marker);text-align:center}
+#top b{font-family:"Atkinson Hyperlegible",sans-serif}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:16px 0 10px;border-top:1px solid var(--line);animation:fade .45s calc(var(--i) * 70ms) both}
+.val{font:28px/1.15 var(--marker)}
+.row small{color:var(--grey);font-size:14px;white-space:nowrap}
+.chip{display:flex;align-items:center;gap:4px;align-self:start;font:700 18px/1 var(--hand);white-space:nowrap}
+.mk{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.mk path{animation:ink .5s calc(var(--i) * 70ms + .3s) both}
+.ok .chip{color:var(--blue)}.fix .chip{color:var(--red)}.na .chip{color:var(--grey)}
+.row p{grid-column:1/-1;margin:6px 0 2px;max-width:62ch;font:19px/1.4 var(--hand);color:#2b2f36}
+.row button{grid-column:1/-1;justify-self:start;min-height:44px;padding:0;border:0;background:none;color:var(--blue);font:700 15px "Atkinson Hyperlegible",sans-serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.note{color:var(--grey);font-size:14px;max-width:68ch;margin-top:24px}
+details{position:relative;margin:44px 0 0;max-width:520px;padding:18px 22px 12px;background:linear-gradient(#fff3a8,#ffe46b);color:#2b2a1f;transform:rotate(-1.2deg);font:18px/1.45 var(--hand);
+  box-shadow:0 2px 3px rgba(0,0,0,.1),0 14px 20px rgba(60,40,0,.18);animation:stick .55s 1.8s both}
+details::before{content:"";position:absolute;top:-12px;left:50%;width:92px;height:24px;margin-left:-46px;background:rgba(255,255,255,.6);transform:rotate(2deg)}
+summary{min-height:44px;display:flex;align-items:center;font:20px var(--marker);cursor:pointer}
+details ul{padding-left:1.1em;margin:6px 0}details li{margin-bottom:6px}
+@keyframes lift{from{opacity:0;transform:translateY(28px)}}
+@keyframes drop{from{opacity:0;transform:translate(-50%,-28px)}}
+@keyframes write{from{clip-path:inset(0 100% 0 0)}}
+@keyframes ink{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}}
+@keyframes pop{from{opacity:0}}
+@keyframes stick{from{opacity:0;transform:rotate(-7deg) translateY(-14px) scale(1.04)}}
+@media(max-width:600px){body{padding-top:34px}.board{padding-top:54px}.court{opacity:.45}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<header class="band top"><div class="wrap">
-  <h1>Shot Form Lab</h1>
-  <p>Film one jump shot side-on or from 45° in front, whole body in frame. You get your angles, how they compare with typical pro ranges, and what to fix first.</p>
-  <div class="controls">
-    <label class="btn off" id="pickBtn"><input class="sr" type="file" id="file" accept="video/*" disabled>Record or choose a video</label>
-    <div class="seg" role="radiogroup" aria-label="Shooting hand">
-      <label><input class="sr" type="radio" name="hand" value="right" checked>Right hand</label>
-      <label><input class="sr" type="radio" name="hand" value="left">Left hand</label>
-    </div>
-  </div>
-</div></header>
-
-<main class="band"><div class="wrap">
-  <div class="stage" id="stage">
-    <svg id="empty" viewBox="0 0 300 375" role="img" aria-label="Sketch of a shooter at the set point, marking the elbow and knee angles the app measures">
-      <defs><radialGradient id="glow" cx=".5" cy=".3" r=".75"><stop offset="0" stop-color="#3b2a1e"/><stop offset="1" stop-color="#1b1511"/></radialGradient></defs>
-      <rect width="300" height="375" fill="url(#glow)"/>
-      <path d="M0 336H300" stroke="#e8590c" stroke-opacity=".45" stroke-width="2"/>
-      <path d="M262 30v70" stroke="#c9bfb4" stroke-width="5"/>
-      <path d="M226 92h34" stroke="#e8590c" stroke-width="4" stroke-linecap="round"/>
-      <path d="M230 94l5 20m8-20v20m8-20l-4 20" stroke="#c9bfb4" stroke-width="1.5" opacity=".7"/>
-      <path d="M190 22Q214-6 240 86" stroke="#fff" stroke-dasharray="3 6" fill="none" opacity=".45"/>
-      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M140 200L160 262L134 322" stroke="#8d8278" stroke-width="9"/>
-        <path d="M146 112L166 140L176 52" stroke="#8d8278" stroke-width="8"/>
-        <path d="M146 110L140 200" stroke="#f3ede6" stroke-width="13"/>
-        <path d="M140 200L172 262L146 324L170 327" stroke="#f3ede6" stroke-width="10"/>
-        <path d="M146 110L190 112L190 56" stroke="#e8590c" stroke-width="9"/>
-        <path d="M176 112A14 14 0 0 1 190 98M164.7 247.8A16 16 0 0 0 165.8 276.8" stroke="#fff" stroke-width="2"/>
-      </g>
-      <circle cx="150" cy="80" r="17" fill="#f3ede6"/>
-      <circle cx="186" cy="38" r="16" fill="#e8590c"/>
-      <path d="M170 38h32M186 22v32" stroke="#1b1511" stroke-width="1.5"/>
-      <g fill="#f3ede6" font-family="Inter,sans-serif" font-size="12">
-        <text x="200" y="128">Elbow ≈ 90°</text>
-        <text x="184" y="266">Knee bend</text>
-        <text x="166" y="48" text-anchor="end">Guide hand</text>
-        <text x="204" y="14">Release + snap</text>
-      </g>
+<div class="board">
+  <header class="top">
+    <svg class="court" viewBox="0 0 300 220" aria-hidden="true" fill="none" stroke="#b6c4d6" stroke-width="3">
+      <path d="M0 2H300M112 2v120h76V2M30 2v50a120 120 0 0 0 240 0V2M128 16h44"/><circle cx="150" cy="28" r="9"/><circle cx="150" cy="122" r="34"/>
     </svg>
-    <video id="vid" playsinline muted preload="auto"></video>
-    <canvas id="cv" aria-hidden="true"></canvas>
-  </div>
-  <p id="status" role="status">Loading…</p>
-  <progress id="prog" max="1" value="0"></progress>
-
-  <div id="nav" hidden>
-    <input type="range" id="scrub" min="0" max="1" value="0" aria-label="Scrub through the shot frame by frame">
-    <div class="keys">
-      <button data-k="dip">Dip</button><button data-k="set">Set point</button><button data-k="release">Release</button><button data-k="snap">Follow-through</button>
+    <h1>Shot Form Lab</h1>
+    <svg class="swoosh" viewBox="0 0 300 16" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 11C70 3 170 2 296 8"/></svg>
+    <p>Film one jump shot side-on or from 45° in front, whole body in frame. You get your angles, how they compare with typical pro ranges, and what to fix first.</p>
+    <div class="controls">
+      <label class="mag red off" id="pickBtn"><input class="sr" type="file" id="file" accept="video/*" disabled>Record or choose a video</label>
+      <div class="seg" role="radiogroup" aria-label="Shooting hand">
+        <label class="mag"><input class="sr" type="radio" name="hand" value="right" checked>Right hand</label>
+        <label class="mag"><input class="sr" type="radio" name="hand" value="left">Left hand</label>
+      </div>
     </div>
-  </div>
+  </header>
 
-  <section id="report" hidden>
-    <div class="head"><span class="num score" id="score"></span><span>measurements on target</span></div>
-    <h2>Fix these first</h2>
-    <ol id="top"></ol>
-    <h2>Every measurement</h2>
-    <div id="rows"></div>
-    <p class="note">Pro ranges are typical values from shooting coaching and biomechanics studies, not measurements of any one player. To compare with a specific player, run a side-on clip of their shot through here and read their numbers. Hand and wrist points from a phone video are approximate; trust trends over several shots more than any single number.</p>
-  </section>
+  <main>
+    <div class="stage" id="stage">
+      <svg id="empty" class="sketch" viewBox="0 0 300 375" role="img" aria-label="Marker sketch of a shooter at the set point, marking the elbow and knee angles the app measures">
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path style="--d:0" pathLength="1" d="M12 338H288" stroke="#9aa3ad" stroke-width="3"/>
+          <path style="--d:1" pathLength="1" d="M262 28v74" stroke="#1d1f22" stroke-width="5"/>
+          <path style="--d:1.5" pathLength="1" d="M226 92h34" stroke="#e8590c" stroke-width="5"/>
+          <path style="--d:2" pathLength="1" d="M230 95l5 20m8-20v20m8-20l-4 20" stroke="#9aa3ad" stroke-width="2"/>
+          <path style="--d:3" pathLength="1" d="M140 200L160 262L134 322" stroke="#9aa3ad" stroke-width="8"/>
+          <path style="--d:4" pathLength="1" d="M146 112L166 140L176 52" stroke="#9aa3ad" stroke-width="7"/>
+          <path style="--d:5" pathLength="1" d="M146 110L140 200" stroke="#1d1f22" stroke-width="9"/>
+          <circle style="--d:5.5" pathLength="1" cx="150" cy="80" r="16" stroke="#1d1f22" stroke-width="6"/>
+          <path style="--d:6" pathLength="1" d="M140 200L172 262L146 324L170 327" stroke="#1d1f22" stroke-width="8"/>
+          <path style="--d:7" pathLength="1" d="M146 110L190 112L190 56" stroke="#d62828" stroke-width="8"/>
+          <path style="--d:8.5" pathLength="1" d="M176 112A14 14 0 0 1 190 98M164.7 247.8A16 16 0 0 0 165.8 276.8" stroke="#d62828" stroke-width="2.5"/>
+          <path style="--d:9.5" pathLength="1" d="M190 22Q214-6 240 86" stroke="#1f4fd1" stroke-width="2.5"/>
+        </g>
+        <g class="pop" style="--d:8"><circle cx="186" cy="38" r="15" fill="#e8590c" stroke="#1d1f22" stroke-width="3"/><path d="M171 38h30M186 23v30" stroke="#1d1f22" stroke-width="2" fill="none"/></g>
+        <g class="pop" style="--d:10.5" font-family="Kalam,cursive" font-size="16" font-weight="700">
+          <text x="200" y="130" fill="#d62828">elbow ≈ 90°</text>
+          <text x="184" y="268" fill="#d62828">knee bend</text>
+          <text x="164" y="46" text-anchor="end" fill="#1f4fd1">guide hand</text>
+          <text x="170" y="16" text-anchor="end" fill="#1f4fd1">release + snap</text>
+        </g>
+      </svg>
+      <video id="vid" playsinline muted preload="auto"></video>
+      <canvas id="cv" aria-hidden="true"></canvas>
+    </div>
+    <p id="status" role="status">Loading…</p>
+    <progress id="prog" max="1" value="0"></progress>
 
-  <details>
-    <summary>How to film for the best read</summary>
-    <ul>
-      <li>Phone still and level (tripod, or propped on a bag), 3–5 m away, at about waist height.</li>
-      <li>Side-on to you, or 45° in front of your shooting hand. Feet to ball must stay in frame.</li>
-      <li>One shot per clip. Start just before the catch or dip and keep filming 1 s after the release.</li>
-      <li>Use normal Video, not Slo-mo: slow motion stretches the timing numbers. Good light helps the tracker.</li>
-    </ul>
-  </details>
-</div></main>
+    <div id="nav" hidden>
+      <input type="range" id="scrub" min="0" max="1" value="0" aria-label="Scrub through the shot frame by frame">
+      <div class="keys">
+        <button class="mag" data-k="dip">Dip</button><button class="mag" data-k="set">Set point</button><button class="mag" data-k="release">Release</button><button class="mag" data-k="snap">Follow-through</button>
+      </div>
+    </div>
+
+    <section id="report" hidden>
+      <div class="head"><span class="score" id="score"></span><span>measurements on target</span></div>
+      <h2>Fix these first</h2>
+      <ol id="top"></ol>
+      <h2>Every measurement</h2>
+      <div id="rows"></div>
+      <p class="note">Pro ranges are typical values from shooting coaching and biomechanics studies, not measurements of any one player. To compare with a specific player, run a side-on clip of their shot through here and read their numbers. Hand and wrist points from a phone video are approximate; trust trends over several shots more than any single number.</p>
+    </section>
+
+    <details>
+      <summary>How to film it</summary>
+      <ul>
+        <li>Phone still and level (tripod, or propped on a bag), 3–5 m away, about waist height.</li>
+        <li>Side-on, or 45° in front of your shooting hand. Feet to ball stay in frame.</li>
+        <li>One shot per clip. Start just before the dip, keep filming 1 s after the release.</li>
+        <li>Normal Video, not Slo-mo: slow motion stretches the timing numbers. Good light helps.</li>
+      </ul>
+    </details>
+  </main>
+</div>
 
 <script type="module">
 import { PoseLandmarker, DrawingUtils } from './vendor/vision_bundle.mjs';
@@ -142,6 +177,7 @@ import { analyze } from './analyze.js';
   const vid = $('vid'), cv = $('cv'), ctx = cv.getContext('2d'), file = $('file'), scrub = $('scrub'), prog = $('prog');
   const STEP = 1 / 30, MAX_S = 15, MB = 1048576;
   const ARM = { right: [[12, 14], [14, 16], [16, 20]], left: [[11, 13], [13, 15], [15, 19]] };
+  const MARK = { ok: 'M5 17l7 8L28 6', fix: 'M17 4c8 0 12 6 11 12s-6 12-13 11S3 21 4 14 11 3 20 5', na: 'M7 16h18' };
   let pose, frames = [], res = null, clock = 0, hand = 'right', busy = true;
 
   const say = (msg, p) => { $('status').textContent = msg; prog.hidden = p == null; if (p != null) prog.value = p; };
@@ -182,10 +218,10 @@ import { analyze } from './analyze.js';
     if (!f?.lm) return;
     const du = new DrawingUtils(ctx), s = cv.width / 300;
     du.drawConnectors(f.lm, PoseLandmarker.POSE_CONNECTIONS, { color: 'rgba(255,255,255,.8)', lineWidth: 1.5 * s });
-    du.drawConnectors(f.lm, ARM[hand].map(([start, end]) => ({ start, end })), { color: '#e8590c', lineWidth: 3.5 * s });
-    du.drawLandmarks(f.lm, { color: '#e8590c', radius: 1.2 * s, lineWidth: 0 });
+    du.drawConnectors(f.lm, ARM[hand].map(([start, end]) => ({ start, end })), { color: '#ff4b3e', lineWidth: 3.5 * s });
+    du.drawLandmarks(f.lm, { color: '#ff4b3e', radius: 1.2 * s, lineWidth: 0 });
     if (!res?.elbow) return;
-    ctx.font = `600 ${11 * s}px Oswald, sans-serif`; ctx.lineWidth = 3 * s; ctx.strokeStyle = '#000'; ctx.fillStyle = '#fff';
+    ctx.font = `700 ${13 * s}px Kalam, sans-serif`; ctx.lineWidth = 3 * s; ctx.strokeStyle = '#000'; ctx.fillStyle = '#fff';
     const [el, kn] = hand === 'right' ? [14, 26] : [13, 25];
     for (const [j, v] of [[el, res.elbow[i]], [kn, res.knee[i]]]) {
       if (isNaN(v)) continue;
@@ -207,12 +243,15 @@ import { analyze } from './analyze.js';
     const bad = r.metrics.filter(m => m.ok === false), rated = r.metrics.filter(m => m.ok !== null);
     $('score').textContent = `${rated.length - bad.length}/${rated.length}`;
     $('top').innerHTML = (bad.length
-      ? [...bad].sort((a, b) => a.p - b.p).slice(0, 3).map(m => `<li><b>${m.name}.</b> ${m.tip}</li>`)
+      ? [...bad].sort((a, b) => a.p - b.p).slice(0, 3).map((m, i) => `<li style="--i:${i}"><b>${m.name}.</b> ${m.tip}</li>`)
       : ['<li>Nothing major stands out. Film five more shots and check you repeat this every time.</li>']).join('');
-    $('rows').innerHTML = r.metrics.map(m => `<div class="row ${m.ok === false ? 'fix' : m.ok ? 'ok' : 'na'}">
-      <div><b>${m.name}</b><div><span class="num val">${m.shown}</span> <small>pro range ${m.target}</small></div></div>
-      <span class="chip">${m.ok === false ? 'Work on this' : m.ok ? 'On target' : 'Not measured'}</span>
-      <p>${m.tip}</p>${m.frame >= 0 ? `<button data-f="${m.frame}">Show this moment</button>` : ''}</div>`).join('');
+    $('rows').innerHTML = r.metrics.map((m, i) => {
+      const st = m.ok === false ? 'fix' : m.ok ? 'ok' : 'na';
+      return `<div class="row ${st}" style="--i:${i}">
+      <div><b>${m.name}</b><div><span class="val">${m.shown}</span> <small>pro range ${m.target}</small></div></div>
+      <span class="chip"><svg class="mk" viewBox="0 0 32 32" aria-hidden="true"><path pathLength="1" d="${MARK[st]}"/></svg>${st === 'fix' ? 'Work on this' : st === 'ok' ? 'On target' : 'Not measured'}</span>
+      <p>${m.tip}</p>${m.frame >= 0 ? `<button data-f="${m.frame}">Show this moment</button>` : ''}</div>`;
+    }).join('');
     scrub.max = frames.length - 1;
     $('report').hidden = $('nav').hidden = false;
     say('Done. Scrub through the shot or jump to a key moment.');
@@ -231,6 +270,7 @@ import { analyze } from './analyze.js';
       vid.pause();
       await opened();
       $('empty').style.display = 'none';
+      $('stage').classList.add('live');
       $('stage').style.setProperty('--ar', vid.videoWidth / vid.videoHeight);
       cv.width = vid.videoWidth; cv.height = vid.videoHeight;
       const end = Math.min(vid.duration, MAX_S);

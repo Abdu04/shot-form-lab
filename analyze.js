@@ -76,7 +76,8 @@ export function analyze(frames, hand = 'right', dt = 1 / 30) {
   const jump = (raw.footY[dip] - raw.footY[apex]) / bodyH[dip];
   const snap = argmin(s.wrist, release, release + sec(0.5));
   let hold = release;
-  while (hold < n - 1 && s.elbow[hold + 1] >= 150 && above(hold + 1)) hold++;
+  // "holding" = staying near your own full extension, so a short arm isn't also flagged as a dropped arm
+  while (hold < n - 1 && s.elbow[hold + 1] >= s.elbow[top] - 15 && above(hold + 1)) hold++;
   const gTop = argmax(s.guide, set, release + 3);
   const late = (release - apex) * dt;
   const fl = flare[set];
