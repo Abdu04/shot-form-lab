@@ -10,7 +10,7 @@ const walk = d => fs.readdirSync(d, { withFileTypes: true })
 const files = [path.join(root, 'index.html'), ...(fs.existsSync(path.join(root, 'src')) ? walk(path.join(root, 'src')) : [])];
 const specifiers = text => [
   ...[...text.matchAll(/(?:from\s*|import\s*\(\s*)['"](\.\.?\/[^'"]+)['"]/g)].map(m => m[1]),
-  ...[...text.matchAll(/\ssrc="([^"]+)"/g)].map(m => m[1]).filter(s => !s.includes('://')),
+  ...[...text.matchAll(/\ssrc="([^"]+)"/g)].map(m => m[1].split('?')[0]).filter(s => !s.includes('://')), // ?v= cache stamps aren't part of the path
 ];
 // every segment must match a real directory entry exactly, which existsSync alone doesn't check on Windows
 const exactCase = abs => path.relative(root, abs).split(path.sep)
