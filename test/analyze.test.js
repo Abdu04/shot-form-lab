@@ -1,19 +1,11 @@
 // End-to-end checks on synthetic shots (see fixtures/shot.js). Run: node --test
 import assert from 'node:assert/strict';
-import { analyze, angle, sg, trends } from '../src/analyze.js';
+import { analyze, trends } from '../src/analyze.js';
 import { shot, DT as dt } from './fixtures/shot.js';
 
-const P = (x, y, z = 0) => ({ x, y, z });
 const names = r => r.metrics.filter(m => m.ok === false).map(m => m.name).sort();
 const get = (r, name) => r.metrics.find(m => m.name === name);
 
-assert.equal(Math.round(angle(P(1, 0), P(0, 0), P(0, 1))), 90);
-
-// smoother: exact on a parabola, bridges a gap, and refuses to extrapolate past the last seen sample
-const par = Array.from({ length: 12 }, (_, i) => (i - 5) ** 2), ones = par.map(() => 1);
-assert.ok(sg(par, ones).every((v, i) => Math.abs(v - par[i]) < 1e-9), 'quadratic fit reproduces a parabola');
-assert.ok(Math.abs(sg(par, ones.map((v, i) => (i === 5 || i === 6 ? 0 : 1)))[5] - 0) < 1e-9, 'gap bridged');
-assert.ok(isNaN(sg(par, ones.map((v, i) => (i > 8 ? 0 : 1)))[10]), 'no extrapolation past the data');
 
 const good = analyze(shot(), 'right', dt);
 assert.ok(Math.abs(good.dip * dt - 0.35) < 0.07, `dip at ${good.dip * dt}`);

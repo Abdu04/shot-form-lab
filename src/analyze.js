@@ -1,15 +1,8 @@
 // @ts-check
-// Shot-form math. Input: one MediaPipe pose result per video frame, {t, lm, w} (lm = image landmarks,
-// w = world landmarks in metres, hip-centred, y down) or null/{t} when no person was found.
-// Landmark ids: https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker
-const SIDE = {
-  right: { sh: 12, el: 14, wr: 16, idx: 20, hip: 24 },
-  left: { sh: 11, el: 13, wr: 15, idx: 19, hip: 23 },
-};
-const LEGS = [[23, 25, 27], [24, 26, 28]];
-const MIN_VIS = 0.5; // below this MediaPipe is usually guessing where a hidden joint is
+// The analysis pipeline: validate the frames, smooth them (kinematics.js), find the shot's moments, grade each reading.
+import { SIDE, LEGS, track, series, argmin, argmax, median, deg, sub } from './kinematics.js';
+
 const CONF_MIN = 0.6; // metrics read below this are shown but not graded
-const H = 3; // smoothing half-window: 7 frames, about 0.23 s at 30 fps
 // One camera can't see depth well. Forward/back movements (knee bend, elbow, release) run along depth when you face the
 // camera; side-to-side ones (elbow alignment) do when you're side-on. The more depth a reading needs, the wider its margin.
 // shortcut: margins are reasoned estimates, not fitted; tune DEPTH_ERR and each metric's u on labelled real clips
@@ -26,62 +19,6 @@ const LINKS = [
   ['Guide hand', 'high', 'Wrist snap', 'low'],
 ];
 
-const sub = (a, b) => [a.x - b.x, a.y - b.y, a.z - b.z];
-const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
-const deg = r => (r * 180) / Math.PI;
-const mean = v => (v = v.filter(x => !isNaN(x))).length ? v.reduce((a, b) => a + b) / v.length : NaN;
-const median = v => (v = v.filter(x => !isNaN(x)).sort((a, b) => a - b)).length ? v[v.length >> 1] : NaN;
-const mid = (a, b) => ({ x: mean([a.x, b.x]), y: mean([a.y, b.y]), z: mean([a.z, b.z]) }); // uses one side if the other is hidden
-export const angle = (a, b, c) => {
-  const u = sub(a, b), v = sub(c, b);
-  return deg(Math.acos(Math.max(-1, Math.min(1, dot(u, v) / (Math.hypot(...u) * Math.hypot(...v) || 1)))));
-};
-
-// Weighted Savitzky-Golay: local quadratic least-squares fit over ±H frames, each sample weighted by how
-// visible the joint was. Keeps peaks sharper than an average, bridges gaps of up to H frames, never extrapolates.
-export function sg(y, w) {
-  return y.map((_, i) => {
-    const S = [0, 0, 0, 0, 0], T = [0, 0, 0];
-    let cnt = 0, lo = false, hi = false;
-    for (let k = -H; k <= H; k++) {
-      const wk = w[i + k];
-      if (!(wk > 0)) continue;
-      for (let m = 0, p = wk; m < 5; m++, p *= k) { S[m] += p; if (m < 3) T[m] += p * y[i + k]; }
-      cnt++; lo ||= k <= 0; hi ||= k >= 0;
-    }
-    if (!lo || !hi) return NaN;
-    const det = S[0] * (S[2] * S[4] - S[3] ** 2) - S[1] * (S[1] * S[4] - S[3] * S[2]) + S[2] * (S[1] * S[3] - S[2] ** 2);
-    if (cnt < 3 || Math.abs(det) < 1e-9) return T[0] / S[0];
-    return (T[0] * (S[2] * S[4] - S[3] ** 2) - S[1] * (T[1] * S[4] - S[3] * T[2]) + S[2] * (T[1] * S[3] - S[2] * T[2])) / det;
-  });
-}
-
-// K[joint][frame] = smoothed world x,y,z + image ix,iy, and c = how well it was seen around that frame (0..1)
-function track(frames) {
-  return Array.from({ length: 33 }, (_, j) => {
-    const w = frames.map(f => {
-      const p = f?.lm?.[j], v = p ? Math.min(p.visibility ?? 1, p.presence ?? 1) : 0;
-      return v >= MIN_VIS ? v : 0;
-    });
-    const [x, y, z, ix, iy] = [['w', 'x'], ['w', 'y'], ['w', 'z'], ['lm', 'x'], ['lm', 'y']]
-      .map(([src, key]) => sg(frames.map(f => f?.[src]?.[j]?.[key]), w));
-    return w.map((_, i) => {
-      const win = w.slice(Math.max(0, i - H), i + H + 1);
-      return { x: x[i], y: y[i], z: z[i], ix: ix[i], iy: iy[i], c: win.reduce((a, b) => a + b) / win.length };
-    });
-  });
-}
-
-/** @param {number[]} s @param {number} from @param {number} to @param {(a: number, b: number) => boolean} better
- * @param {(i: number) => boolean} [ok] */
-const pick = (s, from, to, better, ok = () => true) => {
-  let best = -1;
-  for (let i = Math.max(0, from); i <= Math.min(s.length - 1, to); i++)
-    if (!isNaN(s[i]) && ok(i) && (best < 0 || better(s[i], s[best]))) best = i;
-  return best;
-};
-const argmin = (s, a, b, ok) => pick(s, a, b, (x, y) => x < y, ok);
-const argmax = (s, a, b, ok) => pick(s, a, b, (x, y) => x > y, ok);
 const r0 = v => Math.round(v);
 
 // Callers hand us untrusted shapes (the page, tests, future tools): reject malformed input loudly instead of
@@ -113,33 +50,10 @@ export function analyze(frames, hand = 'right', dt = 1 / 30) {
     return { error: "Couldn't find a person in enough frames. Keep your whole body in view and try again." };
 
   const K = track(frames);
-  const ser = f => frames.map((_, i) => f(i));
-  const ang = (a, b, c) => ser(i => angle(K[a][i], K[b][i], K[c][i]));
   const conf = (i, ...js) => (i < 0 ? 0 : Math.min(...js.map(j => K[j][i].c)));
   const either = (i, a, b) => Math.max(conf(i, ...a), conf(i, ...b)); // left or right side, whichever was seen
 
-  const elbow = ang(S.sh, S.el, S.wr), arm = ang(S.hip, S.sh, S.el), wrist = ang(S.el, S.wr, S.idx), guide = ang(G.sh, G.el, G.wr);
-  // each leg counts by how well it was seen, so a hidden far leg can't drag the knee angle
-  const knee = ser(i => {
-    let s = 0, ws = 0;
-    for (const l of LEGS) { const v = angle(...l.map(j => K[j][i])), c = conf(i, ...l); if (!isNaN(v) && c > 0) { s += c * v; ws += c; } }
-    return ws ? s / ws : NaN;
-  });
-  // forearm lean sideways from vertical; positive = wrist inside the elbow, i.e. elbow flared out
-  const flare = ser(i => {
-    const a = sub(K[S.sh][i], K[G.sh][i]), f = sub(K[S.wr][i], K[S.el][i]);
-    return deg(Math.atan2(-dot(f, a) / Math.hypot(...a), -f[1]));
-  });
-  const lean = ser(i => {
-    const v = sub(mid(K[11][i], K[12][i]), mid(K[23][i], K[24][i]));
-    return deg(Math.acos(-v[1] / Math.hypot(...v)));
-  });
-  const wristY = K[S.wr].map(p => p.y), shY = K[S.sh].map(p => p.y); // world, hips at 0, smaller = higher
-  // image coords for whole-body motion: world landmarks are hip-centred, so they rise with you
-  const hipY = ser(i => mean([K[23][i].iy, K[24][i].iy])); // centre-of-mass proxy, larger = lower
-  const footY = ser(i => mean([K[27][i].iy, K[28][i].iy]));
-  // hand speed relative to the hips, in 3D: near release the hand moves mostly forward, so upward speed alone peaks early
-  const speed = ser(i => (i > 0 && i < n - 1 ? Math.hypot(...sub(K[S.wr][i + 1], K[S.wr][i - 1])) / (2 * dt) : NaN));
+  const { elbow, arm, wrist, guide, knee, flare, lean, wristY, shY, hipY, footY, speed } = series(K, hand, dt);
 
   // shortcut: phases come from the body, not the ball; add ball tracking if release timing looks off
   const warnings = [];
