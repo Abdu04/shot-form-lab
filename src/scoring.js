@@ -19,7 +19,7 @@ export function grade(ms, view, hand) {
     const fmt = (/** @type {number} */ x) => (rule.unit === ' s' ? x.toFixed(2) : Math.round(x)) + rule.unit;
     const margin = rule.u + DEPTH_ERR * d;
     const r = { ...rule, ...m, conf: Math.round(100 * (d > DEPTH_MAX ? 0 : m.conf)) / 100, fmt, shown: rule.show(m.v), margin: `±${fmt(margin)}` };
-    if (isNaN(m.v)) return { ...r, status: 'na', shown: '—', tip: rule.na || `Couldn't see your ${rule.part} clearly. Keep your whole body in frame.` };
+    if (isNaN(m.v)) return { ...r, status: 'na', shown: '—', tip: m.nograde || rule.na || `Couldn't see your ${rule.part} clearly. Keep your whole body in frame.` };
     if (d > DEPTH_MAX) return { ...r, status: 'skip', tip: rule.plane === 'front'
       ? "Not graded: from side-on the camera can't see your elbow drift sideways. Film from 45° in front of your shooting hand."
       : 'Not graded: facing the camera, this movement runs straight at the lens. Film side-on or from 45°.' };
