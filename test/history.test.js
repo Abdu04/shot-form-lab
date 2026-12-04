@@ -31,3 +31,32 @@ test('saveShot keeps one entry per clip, rounds, caps at 50 and reports failures
   assert.deepEqual(saveShot(brokenStorage, 1, metrics), { ok: false, error: "Couldn't save this shot on this device (storage is full or blocked), so it isn't in your trends." });
   assert.ok(clearShots(st) && st.getItem('shots') === null);
 });
+
+// storage shared with other sites on the same origin (all of a user's GitHub Pages projects) can fill up from elsewhere
+const fullStorage = (maxChars, shots) => {
+  const map = new Map([['shots', shots]]);
+  return { getItem: k => map.get(k) ?? null, setItem(k, v) { if (String(v).length > maxChars) throw new Error('QuotaExceededError'); map.set(k, String(v)); } };
+};
+
+test('a full storage drops the oldest shots to make room for the new one', () => {
+  const big = fakeStorage(), metrics = grade(ms(), 45, 'right');
+  for (let i = 1; i <= 40; i++) saveShot(big, i, metrics);
+  const st = fullStorage(big.getItem('shots').length / 3, big.getItem('shots'));
+  const r = saveShot(st, 41, metrics);
+  assert.equal(r.ok, true);
+  assert.ok(r.dropped > 0 && r.shots.length === 41 - r.dropped, `dropped ${r.dropped}, kept ${r.shots.length}`);
+  assert.equal(r.shots.at(-1).at, 41, 'the new shot is kept');
+  assert.equal(r.shots[0].at, r.dropped + 1, 'the oldest go first');
+});
+
+test('blocked storage reports the failure once, without dropping anything', () => {
+  let tries = 0; const blocked = { getItem: () => null, setItem() { tries++; throw new Error('SecurityError'); } };
+  assert.equal(saveShot(blocked, 1, grade(ms(), 45, 'right')).ok, false);
+  assert.ok(tries <= 8, `${tries} writes`);
+});
+
+test('corrupted history: a runaway list is cut to the newest MAX_SHOTS on load', () => {
+  const raw = JSON.stringify(Array.from({ length: 5000 }, (_, i) => ({ at: i, v: { knee: 120 } })));
+  const shots = parseShots(raw);
+  assert.deepEqual([shots.length, shots[0].at, shots.at(-1).at], [50, 4950, 4999]);
+});

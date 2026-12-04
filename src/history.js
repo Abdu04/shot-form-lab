@@ -14,7 +14,8 @@ const ID = new Map(RULES.flatMap(r => [[r.id, r.id], [r.name, r.id]]));
 /** @typedef {import('./contracts.js').Shot} Shot */
 
 /**
- * Storage is user-editable and may hold older formats: keep only well-formed shots and finite readings of known rules.
+ * Storage is user-editable and may hold older formats: keep only well-formed shots and finite readings of known rules,
+ * and only the newest MAX_SHOTS, so a corrupted runaway list can't slow every report down.
  * @param {string | null} raw
  * @returns {Shot[]}
  */
@@ -22,7 +23,7 @@ export function parseShots(raw) {
   let data;
   try { data = JSON.parse(raw ?? 'null'); } catch { return []; }
   if (!Array.isArray(data)) return [];
-  return data.filter(s => s && typeof s === 'object' && Number.isFinite(s.at) && s.v && typeof s.v === 'object')
+  return data.filter(s => s && typeof s === 'object' && Number.isFinite(s.at) && s.v && typeof s.v === 'object').slice(-MAX_SHOTS)
     .map(s => ({ at: s.at, v: Object.fromEntries(Object.entries(s.v).flatMap(([k, v]) => (ID.has(k) && Number.isFinite(v) ? [[ID.get(k), v]] : []))) }));
 }
 
@@ -32,16 +33,21 @@ export function loadShots(storage) {
 }
 
 /**
+ * When the write is refused, retries with the oldest half dropped, down to this shot alone: localStorage is shared by
+ * every page on the origin (all of a user's GitHub Pages projects), so something else may have filled it.
  * @param {Pick<Storage, 'getItem' | 'setItem'>} storage
  * @param {number} at the clip's id; re-grading the same clip (e.g. switching hands) replaces its entry
  * @param {import('./contracts.js').Metric[]} metrics
- * @returns {{ ok: true, shots: Shot[] } | { ok: false, error: string }}
+ * @returns {{ ok: true, shots: Shot[], dropped: number } | { ok: false, error: string }} dropped = old shots removed to fit
  */
 export function saveShot(storage, at, metrics) {
   const v = Object.fromEntries(metrics.filter(m => SAVED.includes(m.status)).map(m => [m.id, Math.round(m.v * 100) / 100]));
-  const shots = loadShots(storage).filter(s => s.at !== at).concat({ at, v }).slice(-MAX_SHOTS);
-  try { storage.setItem(STORAGE_KEY, JSON.stringify(shots)); } catch { return { ok: false, error: SAVE_ERROR }; }
-  return { ok: true, shots };
+  const all = loadShots(storage).filter(s => s.at !== at).concat({ at, v }).slice(-MAX_SHOTS);
+  for (let keep = all.length; keep > 0; keep = Math.floor(keep / 2)) {
+    const shots = all.slice(-keep);
+    try { storage.setItem(STORAGE_KEY, JSON.stringify(shots)); return { ok: true, shots, dropped: all.length - keep }; } catch {}
+  }
+  return { ok: false, error: SAVE_ERROR };
 }
 
 /** @param {Pick<Storage, 'removeItem'>} storage @returns {boolean} false if storage refused */
