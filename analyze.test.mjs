@@ -18,7 +18,7 @@ const ramp = (t, t0, t1) => Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
 let seed = 7;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
 
-function shot({ guideBad = false, noDip = false, eTop = 172, yaw = 45, noise = 0, drop = 0, hideGuide = false } = {}) {
+function shot({ guideBad = false, noDip = false, eTop = 172, yaw = 45, noise = 0, drop = 0, hideGuide = false, mirror = false } = {}) {
   const cy = Math.cos((yaw * Math.PI) / 180), sy = Math.sin((yaw * Math.PI) / 180);
   return Array.from({ length: 40 }, (_, i) => {
     const t = i * dt;
@@ -44,8 +44,11 @@ function shot({ guideBad = false, noDip = false, eTop = 172, yaw = 45, noise = 0
     };
     limb(12, 14, 16, 20, -0.2, s, e, wf); // shooting arm (right)
     limb(11, 13, 15, 19, 0.2, 70, g, 180); // guide arm
+    // a left-handed shooter is the mirror image: swap left/right labels and flip across the body's midline
+    const swap = new Map([[11, 12], [13, 14], [15, 16], [19, 20], [23, 24], [25, 26], [27, 28]].flatMap(([a, c]) => [[a, c], [c, a]]));
+    const body = mirror ? b.map((_, j) => { const q = b[swap.get(j) ?? j]; return P(q.x, q.y, -q.z); }) : b;
     // world landmarks are camera-aligned, so turning the camera rotates them about the vertical axis
-    const w = b.map(p => P(p.x * cy + p.z * sy + noise * rnd(), p.y + noise * rnd(), -p.x * sy + p.z * cy + noise * rnd()));
+    const w = body.map(p => P(p.x * cy + p.z * sy + noise * rnd(), p.y + noise * rnd(), -p.x * sy + p.z * cy + noise * rnd()));
     const jy = lerp([[0, 0], [0.55, 0], [0.7, -0.08], [0.85, 0]], t); // jump, in image units
     // image: feet stay on the floor, so the hips drop in the dip and everything rises in the jump
     const lm = w.map((p, j) => ({ x: 0.5 + p.x * 0.35, y: 0.85 + (p.y - b[27].y) * 0.35 + jy, z: 0,
@@ -76,7 +79,8 @@ assert.ok(Math.abs(get(good, 'Elbow at the set point').v - 85) < 3, get(good, 'E
 assert.deepEqual(good.warnings, []);
 
 assert.deepEqual(names(analyze(shot({ guideBad: true, noDip: true }), 'right', dt)), ['Guide hand', 'Knee bend at the dip']);
-assert.deepEqual(names(analyze(shot({ eTop: 152 }), 'right', dt)), ['Arm extension'], 'a short arm is not also a dropped follow-through');
+// side-on, forward/back angles sit in the image plane: an arm 8° short is a clear fix (and not also a dropped follow-through)
+assert.deepEqual(names(analyze(shot({ eTop: 152, yaw: 0 }), 'right', dt)), ['Arm extension']);
 
 // jitter plus every 7th frame missing: same phases, same grades
 const noisy = analyze(shot({ noise: 0.02, drop: 7 }), 'right', dt);
@@ -95,5 +99,30 @@ const hidden = analyze(shot({ guideBad: true, hideGuide: true }), 'right', dt);
 assert.equal(get(hidden, 'Guide hand').ok, null);
 assert.ok(get(hidden, 'Guide hand').conf < 0.6);
 assert.deepEqual(names(hidden), []);
+
+// the same short arm at 45° is inside the wider depth margin: flagged Borderline, kept out of "Fix these first"
+const short45 = analyze(shot({ eTop: 152 }), 'right', dt);
+assert.deepEqual(names(short45), []);
+assert.equal(get(short45, 'Arm extension').status, 'close');
+assert.match(get(short45, 'Arm extension').tip, /side-on/);
+
+// camera angle is read back from the shoulder and hip lines
+assert.ok(Math.abs(good.view - 45) <= 8 && Math.abs(side.view - 90) <= 8, `view ${good.view} / ${side.view}`);
+
+// facing the camera: forward/back angles run into the lens and aren't graded, side-to-side alignment is at its best
+const front = analyze(shot({ yaw: 90 }), 'right', dt);
+for (const n of ['Knee bend at the dip', 'Elbow at the set point', 'Arm extension']) assert.equal(get(front, n).status, 'skip', n);
+assert.equal(get(front, 'Elbow alignment').ok, true);
+
+// left-handed shooter filmed 45° in front of the shooting (left) hand grades exactly like the right-handed one
+const lefty = analyze(shot({ mirror: true, yaw: 135 }), 'left', dt);
+assert.deepEqual(lefty.metrics.map(m => m.status), good.metrics.map(m => m.status));
+assert.deepEqual(lefty.warnings, []);
+assert.ok(Math.abs(get(lefty, 'Elbow at the set point').v - get(good, 'Elbow at the set point').v) < 1);
+// ...and picking the wrong hand (or a mirrored video) says which hand to switch to
+assert.match(analyze(shot({ mirror: true, yaw: 135 }), 'right', dt).error, /switch to Left hand/);
+
+// right-hander filmed from the guide-hand side gets told to move the camera
+assert.ok(analyze(shot({ yaw: 135 }), 'right', dt).warnings.some(w => /guide-hand side/.test(w)));
 
 console.log('ok: smoother, phases, grading, noise/dropouts, side-on and occlusion all behave');

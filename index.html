@@ -72,7 +72,7 @@ h2{font:clamp(26px,5vw,32px)/1.1 var(--marker);margin:38px 0 14px}
 .chip{display:flex;align-items:center;gap:4px;align-self:start;font:700 18px/1 var(--hand);white-space:nowrap}
 .mk{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
 .mk path{animation:ink .5s calc(var(--i) * 70ms + .3s) both}
-.ok .chip{color:var(--blue)}.fix .chip{color:var(--red)}.na .chip{color:var(--grey)}
+.ok .chip{color:var(--blue)}.fix .chip{color:var(--red)}.close .chip{color:#b3470a}.na .chip,.skip .chip{color:var(--grey)}
 .row p{grid-column:1/-1;margin:6px 0 2px;max-width:62ch;font:19px/1.4 var(--hand);color:#2b2f36}
 .row button{grid-column:1/-1;justify-self:start;min-height:44px;padding:0;border:0;background:none;color:var(--blue);font:700 15px "Atkinson Hyperlegible",sans-serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 .note{color:var(--grey);font-size:14px;max-width:68ch;margin-top:24px}
@@ -102,7 +102,7 @@ details ul{padding-left:1.1em;margin:6px 0}details li{margin-bottom:6px}
     </svg>
     <h1>Shot Form Lab</h1>
     <svg class="swoosh" viewBox="0 0 300 16" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 11C70 3 170 2 296 8"/></svg>
-    <p>Film one jump shot side-on or from 45° in front, whole body in frame. You get your angles, how they compare with typical pro ranges, and what to fix first.</p>
+    <p>Film one jump shot side-on from your shooting-hand side (most accurate) or from 45° in front, whole body in frame. You get your angles, how they compare with typical pro ranges, and what to fix first.</p>
     <div class="controls">
       <label class="mag red off" id="pickBtn"><input class="sr" type="file" id="file" accept="video/*" disabled>Record or choose a video</label>
       <div class="seg" role="radiogroup" aria-label="Shooting hand">
@@ -164,7 +164,8 @@ details ul{padding-left:1.1em;margin:6px 0}details li{margin-bottom:6px}
       <summary>How to film it</summary>
       <ul>
         <li>Phone still and level (tripod, or propped on a bag), 3–5 m away, about waist height.</li>
-        <li>Side-on, or 45° in front of your shooting hand. Feet to ball stay in frame.</li>
+        <li>Side-on from your shooting-hand side gives the truest angles. 45° in front of your shooting hand also checks elbow alignment, with wider margins. Feet to ball stay in frame.</li>
+        <li>Pick the hand you shoot with. Selfie-camera videos can be mirrored, which swaps hands.</li>
         <li>One shot per clip. Start just before the dip, keep filming 1 s after the release.</li>
         <li>Normal Video, not Slo-mo: slow motion stretches the timing numbers. Good light helps.</li>
       </ul>
@@ -180,7 +181,8 @@ import { analyze } from './analyze.js';
   const vid = $('vid'), cv = $('cv'), ctx = cv.getContext('2d'), file = $('file'), scrub = $('scrub'), prog = $('prog');
   const STEP = 1 / 30, MAX_S = 15, MB = 1048576;
   const ARM = { right: [[12, 14], [14, 16], [16, 20]], left: [[11, 13], [13, 15], [15, 19]] };
-  const MARK = { ok: 'M5 17l7 8L28 6', fix: 'M17 4c8 0 12 6 11 12s-6 12-13 11S3 21 4 14 11 3 20 5', na: 'M7 16h18' };
+  const MARK = { ok: 'M5 17l7 8L28 6', fix: 'M17 4c8 0 12 6 11 12s-6 12-13 11S3 21 4 14 11 3 20 5', na: 'M7 16h18', skip: 'M7 16h18', close: 'M5 18c4-6 8-6 11-1s7 5 11-1' };
+  const CHIP = { ok: 'On target', fix: 'Work on this', close: 'Borderline', skip: 'Not graded', na: 'Not measured' };
   let pose, frames = [], res = null, clock = 0, hand = 'right', busy = true;
 
   const say = (msg, p) => { $('status').textContent = msg; prog.hidden = p == null; if (p != null) prog.value = p; };
@@ -244,8 +246,11 @@ import { analyze } from './analyze.js';
     res = r;
     if (r.error) { say(r.error); $('report').hidden = $('nav').hidden = true; return; }
     const bad = r.metrics.filter(m => m.ok === false), rated = r.metrics.filter(m => m.ok !== null);
-    const skipped = r.metrics.length - rated.length;
-    const warn = [...r.warnings, ...(skipped ? [`${skipped} of ${r.metrics.length} measurements weren't graded because they couldn't be read reliably in this clip, so they don't count toward your fixes.`] : [])];
+    const close = r.metrics.filter(m => m.status === 'close').length, skipped = r.metrics.length - rated.length - close;
+    const warn = [...r.warnings,
+      ...(isNaN(r.view) ? [] : [`Camera angle: about ${r.view}° (90° is side-on, 0° is facing the camera).`]),
+      ...(close ? [`${close} measurement${close > 1 ? 's are' : ' is'} borderline: inside this camera angle's margin of error, so not counted.`] : []),
+      ...(skipped ? [`${skipped} of ${r.metrics.length} measurements weren't graded because they couldn't be read reliably in this clip, so they don't count toward your fixes.`] : [])];
     $('warn').textContent = warn.join(' ');
     $('warn').hidden = !warn.length;
     $('score').textContent = `${rated.length - bad.length}/${rated.length}`;
@@ -253,11 +258,11 @@ import { analyze } from './analyze.js';
       ? [...bad].sort((a, b) => a.p - b.p).slice(0, 3).map((m, i) => `<li style="--i:${i}"><b>${m.name}.</b> ${m.tip}</li>`)
       : ['<li>Nothing major stands out. Film five more shots and check you repeat this every time.</li>']).join('');
     $('rows').innerHTML = r.metrics.map((m, i) => {
-      const st = m.ok === false ? 'fix' : m.ok ? 'ok' : 'na';
+      const st = m.status;
       return `<div class="row ${st}" style="--i:${i}">
       <div><b>${m.name}</b><div><span class="val">${m.shown}</span> <small>pro range ${m.target}</small></div>
-      ${m.shown === '—' ? '' : `<small class="cf">confidence ${Math.round(m.conf * 100)}%</small>`}</div>
-      <span class="chip"><svg class="mk" viewBox="0 0 32 32" aria-hidden="true"><path pathLength="1" d="${MARK[st]}"/></svg>${st === 'fix' ? 'Work on this' : st === 'ok' ? 'On target' : m.shown === '—' ? 'Not measured' : 'Not graded'}</span>
+      ${st === 'na' ? '' : `<small class="cf">confidence ${Math.round(m.conf * 100)}% · margin ${m.margin}</small>`}</div>
+      <span class="chip"><svg class="mk" viewBox="0 0 32 32" aria-hidden="true"><path pathLength="1" d="${MARK[st]}"/></svg>${CHIP[st]}</span>
       <p>${m.tip}</p>${m.frame >= 0 ? `<button data-f="${m.frame}">Show this moment</button>` : ''}</div>`;
     }).join('');
     scrub.max = frames.length - 1;
