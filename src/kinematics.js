@@ -5,8 +5,8 @@
  * @typedef {import('./contracts.js').Series} Series @typedef {import('./contracts.js').Hand} Hand */
 
 export const SIDE = {
-  right: { sh: 12, el: 14, wr: 16, idx: 20, hip: 24 },
-  left: { sh: 11, el: 13, wr: 15, idx: 19, hip: 23 },
+  right: { sh: 12, el: 14, wr: 16, idx: 20, hip: 24, kn: 26 },
+  left: { sh: 11, el: 13, wr: 15, idx: 19, hip: 23, kn: 25 },
 };
 export const LEGS = [[23, 25, 27], [24, 26, 28]];
 export const MIN_VIS = 0.5; // below this MediaPipe is usually guessing where a hidden joint is
