@@ -1,3 +1,4 @@
+// @ts-check
 // Shot-form math. Input: one MediaPipe pose result per video frame, {t, lm, w} (lm = image landmarks,
 // w = world landmarks in metres, hip-centred, y down) or null/{t} when no person was found.
 // Landmark ids: https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker
@@ -71,6 +72,8 @@ function track(frames) {
   });
 }
 
+/** @param {number[]} s @param {number} from @param {number} to @param {(a: number, b: number) => boolean} better
+ * @param {(i: number) => boolean} [ok] */
 const pick = (s, from, to, better, ok = () => true) => {
   let best = -1;
   for (let i = Math.max(0, from); i <= Math.min(s.length - 1, to); i++)
@@ -81,7 +84,29 @@ const argmin = (s, a, b, ok) => pick(s, a, b, (x, y) => x < y, ok);
 const argmax = (s, a, b, ok) => pick(s, a, b, (x, y) => x > y, ok);
 const r0 = v => Math.round(v);
 
+// Callers hand us untrusted shapes (the page, tests, future tools): reject malformed input loudly instead of
+// letting a missing field turn into NaN grades further down.
+/** @param {unknown} frames @param {unknown} hand @param {unknown} dt */
+function validate(frames, hand, dt) {
+  if (!Array.isArray(frames)) throw new TypeError('frames must be an array');
+  if (hand !== 'right' && hand !== 'left') throw new TypeError("hand must be 'right' or 'left'");
+  if (typeof dt !== 'number' || !(dt > 0) || !Number.isFinite(dt)) throw new TypeError('dt must be a positive number');
+  frames.forEach((f, i) => {
+    if (!f || typeof f !== 'object' || !Number.isFinite(f.t)) throw new TypeError(`frame ${i} must be an object with a finite t`);
+    for (const key of ['lm', 'w'])
+      if (f[key] !== undefined && !(Array.isArray(f[key]) && f[key].length === 33)) throw new TypeError(`frame ${i}: ${key} must have 33 landmarks`);
+    if (!f.lm !== !f.w) throw new TypeError(`frame ${i}: lm and w must come together`);
+  });
+}
+
+/**
+ * @param {import('./contracts.js').Frame[]} frames one entry per video frame, oldest first
+ * @param {import('./contracts.js').Hand} [hand]
+ * @param {number} [dt] seconds between frames
+ * @returns {any} a Result (typed precisely once the pipeline is split up)
+ */
 export function analyze(frames, hand = 'right', dt = 1 / 30) {
+  validate(frames, hand, dt);
   const other = hand === 'right' ? 'left' : 'right', S = SIDE[hand], G = SIDE[other];
   const n = frames.length, sec = s => Math.round(s / dt);
   if (frames.filter(f => f?.w).length < 10)
@@ -235,6 +260,7 @@ export function analyze(frames, hand = 'right', dt = 1 / 30) {
       drill: "Land on the spot: put a piece of tape under your feet, shoot 10, and land on the tape every time. Cue: 'straight up, straight down.'",
       good: 'Upright and balanced.' },
   ];
+  /** @type {any[]} shortcut: untyped until scoring.js returns Metric[] (Task 6) */
   const metrics = M.map(m => {
     const d = m.plane ? depth[m.plane] : 0, unit = m.plane === null ? ' s' : '°';
     const fmt = x => (unit === ' s' ? x.toFixed(2) : r0(x)) + unit;

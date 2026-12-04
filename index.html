@@ -197,7 +197,7 @@ details ul{padding-left:1.1em;margin:6px 0}details li{margin-bottom:6px}
 
 <script type="module">
 import { PoseLandmarker, DrawingUtils } from './vendor/vision_bundle.mjs';
-import { analyze, trends } from './analyze.js';
+import { analyze, trends } from './src/analyze.js';
 {
   const $ = id => document.getElementById(id);
   const vid = $('vid'), cv = $('cv'), ctx = cv.getContext('2d'), file = $('file'), scrub = $('scrub'), prog = $('prog');

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { analyze } from '../analyze.js';
+import { analyze } from '../src/analyze.js';
 import { shot, DT } from './fixtures/shot.js';
 
 const FILE = new URL('./golden.json', import.meta.url);

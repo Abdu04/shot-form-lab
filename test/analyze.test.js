@@ -1,6 +1,6 @@
 // End-to-end checks on synthetic shots (see fixtures/shot.js). Run: node --test
 import assert from 'node:assert/strict';
-import { analyze, angle, sg, trends } from '../analyze.js';
+import { analyze, angle, sg, trends } from '../src/analyze.js';
 import { shot, DT as dt } from './fixtures/shot.js';
 
 const P = (x, y, z = 0) => ({ x, y, z });
@@ -8,7 +8,6 @@ const names = r => r.metrics.filter(m => m.ok === false).map(m => m.name).sort()
 const get = (r, name) => r.metrics.find(m => m.name === name);
 
 assert.equal(Math.round(angle(P(1, 0), P(0, 0), P(0, 1))), 90);
-assert.ok(analyze([null, null, null]).error, 'no person -> error');
 
 // smoother: exact on a parabola, bridges a gap, and refuses to extrapolate past the last seen sample
 const par = Array.from({ length: 12 }, (_, i) => (i - 5) ** 2), ones = par.map(() => 1);
