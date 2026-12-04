@@ -76,6 +76,8 @@ h2{font:clamp(26px,5vw,32px)/1.1 var(--marker);margin:38px 0 14px}
 .row p{grid-column:1/-1;margin:6px 0 2px;max-width:62ch;font:19px/1.4 var(--hand);color:#2b2f36}
 .row button{grid-column:1/-1;justify-self:start;min-height:44px;padding:0;border:0;background:none;color:var(--blue);font:700 15px "Atkinson Hyperlegible",sans-serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 .note{color:var(--grey);font-size:14px;max-width:68ch;margin-top:24px}
+.warn{margin:18px 0 0;max-width:62ch;padding:2px 0 2px 14px;border-left:3px solid var(--blue);font:18px/1.4 var(--hand);color:#2b2f36}
+.row .cf{display:block}
 details{position:relative;margin:44px 0 0;max-width:520px;padding:18px 22px 12px;background:linear-gradient(#fff3a8,#ffe46b);color:#2b2a1f;transform:rotate(-1.2deg);font:18px/1.45 var(--hand);
   box-shadow:0 2px 3px rgba(0,0,0,.1),0 14px 20px rgba(60,40,0,.18);animation:stick .55s 1.8s both}
 details::before{content:"";position:absolute;top:-12px;left:50%;width:92px;height:24px;margin-left:-46px;background:rgba(255,255,255,.6);transform:rotate(2deg)}
@@ -150,6 +152,7 @@ details ul{padding-left:1.1em;margin:6px 0}details li{margin-bottom:6px}
 
     <section id="report" hidden>
       <div class="head"><span class="score" id="score"></span><span>measurements on target</span></div>
+      <p class="warn" id="warn" hidden></p>
       <h2>Fix these first</h2>
       <ol id="top"></ol>
       <h2>Every measurement</h2>
@@ -241,6 +244,10 @@ import { analyze } from './analyze.js';
     res = r;
     if (r.error) { say(r.error); $('report').hidden = $('nav').hidden = true; return; }
     const bad = r.metrics.filter(m => m.ok === false), rated = r.metrics.filter(m => m.ok !== null);
+    const skipped = r.metrics.length - rated.length;
+    const warn = [...r.warnings, ...(skipped ? [`${skipped} of ${r.metrics.length} measurements weren't graded because they couldn't be read reliably in this clip, so they don't count toward your fixes.`] : [])];
+    $('warn').textContent = warn.join(' ');
+    $('warn').hidden = !warn.length;
     $('score').textContent = `${rated.length - bad.length}/${rated.length}`;
     $('top').innerHTML = (bad.length
       ? [...bad].sort((a, b) => a.p - b.p).slice(0, 3).map((m, i) => `<li style="--i:${i}"><b>${m.name}.</b> ${m.tip}</li>`)
@@ -248,8 +255,9 @@ import { analyze } from './analyze.js';
     $('rows').innerHTML = r.metrics.map((m, i) => {
       const st = m.ok === false ? 'fix' : m.ok ? 'ok' : 'na';
       return `<div class="row ${st}" style="--i:${i}">
-      <div><b>${m.name}</b><div><span class="val">${m.shown}</span> <small>pro range ${m.target}</small></div></div>
-      <span class="chip"><svg class="mk" viewBox="0 0 32 32" aria-hidden="true"><path pathLength="1" d="${MARK[st]}"/></svg>${st === 'fix' ? 'Work on this' : st === 'ok' ? 'On target' : 'Not measured'}</span>
+      <div><b>${m.name}</b><div><span class="val">${m.shown}</span> <small>pro range ${m.target}</small></div>
+      ${m.shown === '—' ? '' : `<small class="cf">confidence ${Math.round(m.conf * 100)}%</small>`}</div>
+      <span class="chip"><svg class="mk" viewBox="0 0 32 32" aria-hidden="true"><path pathLength="1" d="${MARK[st]}"/></svg>${st === 'fix' ? 'Work on this' : st === 'ok' ? 'On target' : m.shown === '—' ? 'Not measured' : 'Not graded'}</span>
       <p>${m.tip}</p>${m.frame >= 0 ? `<button data-f="${m.frame}">Show this moment</button>` : ''}</div>`;
     }).join('');
     scrub.max = frames.length - 1;
