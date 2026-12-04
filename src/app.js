@@ -161,6 +161,7 @@ function show(r) {
   $('score').innerHTML = `${sum.onTarget}<small>/${sum.graded}</small>`;
   $('tl').innerHTML = renderTimeline(r, frames.length);
   $('guide').open = false; // the report takes the sidebar; the filming tips stay one tap away
+  $('topHead').textContent = ['What to fix', 'Fix this first'][r.focus.length] ?? 'Fix these first';
   $('top').innerHTML = renderFocus(r.focus, r.metrics);
   $('rows').innerHTML = renderRows(r.metrics);
   // a moment that wasn't found (no dip in an upper-body close-up) has nothing to jump to
