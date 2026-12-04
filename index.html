@@ -198,6 +198,7 @@ details ul{padding-left:1.1em;margin:6px 0}details li{margin-bottom:6px}
 <script type="module">
 import { PoseLandmarker, DrawingUtils } from './vendor/vision_bundle.mjs';
 import { analyze, trends } from './src/analyze.js';
+import { summary } from './src/scoring.js';
 {
   const $ = id => document.getElementById(id);
   const vid = $('vid'), cv = $('cv'), ctx = cv.getContext('2d'), file = $('file'), scrub = $('scrub'), prog = $('prog');
@@ -306,20 +307,19 @@ import { analyze, trends } from './src/analyze.js';
   function show(r) {
     res = r;
     if (r.error) { say(r.error); $('report').hidden = $('nav').hidden = true; return; }
-    const bad = r.metrics.filter(m => m.ok === false), rated = r.metrics.filter(m => m.ok !== null);
-    const close = r.metrics.filter(m => m.status === 'close').length, skipped = r.metrics.length - rated.length - close;
+    const { graded, onTarget, borderline: close, notGraded: skipped } = summary(r.metrics);
     const warn = [...r.warnings,
       ...(isNaN(r.view) ? [] : [`Camera angle: about ${r.view}° (90° is side-on, 0° is facing the camera).`]),
       ...(close ? [`${close} measurement${close > 1 ? 's are' : ' is'} borderline: inside this camera angle's margin of error, so not counted.`] : []),
       ...(skipped ? [`${skipped} of ${r.metrics.length} measurements weren't graded because they couldn't be read reliably in this clip, so they don't count toward your fixes.`] : [])];
     $('warn').textContent = warn.join(' ');
     $('warn').hidden = !warn.length;
-    $('score').textContent = `${rated.length - bad.length}/${rated.length}`;
+    $('score').textContent = `${onTarget}/${graded}`;
     // roots only, biggest first; the top two get the why and a drill like a coach would give
     $('top').innerHTML = (r.focus.length
       ? r.focus.slice(0, 3).map((m, i) => `<li style="--i:${i}"><b>${m.name}.</b> <small>${m.gap}</small> ${m.tip}${
         i < 2 ? `<span class="more"><b>Why it matters:</b> ${m.why}</span><span class="more"><b>Drill:</b> ${m.drill}</span>` : ''}${
-        m.also.length ? `<span class="more">Fixing this should also help your ${m.also.map(n => n.toLowerCase()).join(' and ')}.</span>` : ''}</li>`)
+        m.also.length ? `<span class="more">Fixing this should also help your ${m.also.map(id => r.metrics.find(x => x.id === id).name.toLowerCase()).join(' and ')}.</span>` : ''}</li>`)
       : ['<li>Nothing major stands out. Film five more shots and check you repeat this every time.</li>']).join('');
     $('rows').innerHTML = r.metrics.map((m, i) => {
       const st = m.status;

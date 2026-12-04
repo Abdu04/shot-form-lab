@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { analyze, trends } from '../src/analyze.js';
 import { shot, DT as dt } from './fixtures/shot.js';
 
-const names = r => r.metrics.filter(m => m.ok === false).map(m => m.name).sort();
+const names = r => r.metrics.filter(m => m.status === 'fix').map(m => m.name).sort();
 const get = (r, name) => r.metrics.find(m => m.name === name);
 
 
 const good = analyze(shot(), 'right', dt);
-for (const m of good.metrics) assert.equal(m.ok, true, `${m.name} should pass: ${m.shown} (conf ${m.conf})`);
+for (const m of good.metrics) assert.equal(m.status, 'ok', `${m.name} should pass: ${m.shown} (conf ${m.conf})`);
 // the synthetic knee has a sharp V (raw frames bottom out at 122°); smoothing may round it a couple of degrees
 assert.ok(Math.abs(get(good, 'Knee bend at the dip').v - 120) < 5, get(good, 'Knee bend at the dip').shown);
 assert.ok(Math.abs(get(good, 'Elbow at the set point').v - 85) < 3, get(good, 'Elbow at the set point').shown);
@@ -19,7 +19,7 @@ assert.deepEqual(names(analyze(shot({ guideBad: true, noDip: true }), 'right', d
 const push = analyze(shot({ noDip: true, eSet: 112, yaw: 0 }), 'right', dt);
 assert.deepEqual(names(push), ['Elbow at the set point', 'Knee bend at the dip']);
 assert.deepEqual(push.focus.map(m => m.name), ['Knee bend at the dip']);
-assert.deepEqual(push.focus[0].also, ['Elbow at the set point']);
+assert.deepEqual(push.focus[0].also, ['setElbow']);
 assert.match(get(push, 'Elbow at the set point').tip, /^Likely a knock-on from your knee bend/);
 const knee = get(push, 'Knee bend at the dip');
 assert.equal(knee.gap, '35° outside the range');
@@ -35,17 +35,17 @@ assert.deepEqual(names(analyze(shot({ eTop: 152, yaw: 0 }), 'right', dt)), ['Arm
 
 // jitter plus every 7th frame missing: same grades
 const noisy = analyze(shot({ noise: 0.02, drop: 7 }), 'right', dt);
-for (const m of noisy.metrics) assert.equal(m.ok, true, `noisy: ${m.name} should still pass: ${m.shown} (conf ${m.conf})`);
+for (const m of noisy.metrics) assert.equal(m.status, 'ok', `noisy: ${m.name} should still pass: ${m.shown} (conf ${m.conf})`);
 
 // side-on: alignment can't be judged, so it's held back instead of guessed
 const side = analyze(shot({ yaw: 0 }), 'right', dt);
-assert.equal(get(side, 'Elbow alignment').ok, null);
+assert.equal(get(side, 'Elbow alignment').status, 'skip');
 assert.match(get(side, 'Elbow alignment').tip, /side-on/);
 assert.deepEqual(names(side), []);
 
 // a pushing guide hand that the camera can't see must not reach "Fix these first"
 const hidden = analyze(shot({ guideBad: true, hide: [13, 15, 19] }), 'right', dt);
-assert.equal(get(hidden, 'Guide hand').ok, null);
+assert.equal(get(hidden, 'Guide hand').status, 'na');
 assert.ok(get(hidden, 'Guide hand').conf < 0.6);
 assert.deepEqual(names(hidden), []);
 
@@ -59,7 +59,7 @@ assert.match(get(short45, 'Arm extension').gap, /^\d+° outside the range$/);
 // facing the camera: forward/back angles run into the lens and aren't graded, side-to-side alignment is at its best
 const front = analyze(shot({ yaw: 90 }), 'right', dt);
 for (const n of ['Knee bend at the dip', 'Elbow at the set point', 'Arm extension']) assert.equal(get(front, n).status, 'skip', n);
-assert.equal(get(front, 'Elbow alignment').ok, true);
+assert.equal(get(front, 'Elbow alignment').status, 'ok');
 
 // left-handed shooter filmed 45° in front of the shooting (left) hand grades exactly like the right-handed one
 const lefty = analyze(shot({ mirror: true, yaw: 135 }), 'left', dt);

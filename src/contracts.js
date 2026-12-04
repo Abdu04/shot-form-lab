@@ -28,8 +28,8 @@
  * @typedef {{ id: RuleId, name: string, part: string, target: string, impact: 1 | 2 | 3, lo: number, hi: number, u: number,
  *   plane: 'sag' | 'front' | null, unit: '°' | ' s', show: (v: number) => string, good: string, why: string,
  *   high?: string, low?: string, na?: string, drill: string | { high: string, low: string } }} Rule */
-/** A graded measurement: the rule, the reading, and the verdict.
- * @typedef {Rule & Measurement & { status: Status, shown: string, margin: string, tip: string, fmt: (v: number) => string,
+/** A graded measurement: the rule, the reading, and the verdict. drill is only set on fixes, for the side that's off.
+ * @typedef {Omit<Rule, 'drill'> & Measurement & { status: Status, shown: string, margin: string, tip: string, fmt: (v: number) => string,
  *   gap?: string, side?: Side, weight?: number, drill?: string, cause?: RuleId, also?: RuleId[], load?: number }} Metric */
 /** @typedef {{ graded: number, onTarget: number, borderline: number, notGraded: number, total: number }} Summary */
 /** @typedef {{ error: string } | { moments: Moments, elbow: number[], knee: number[], metrics: Metric[], focus: Metric[],
