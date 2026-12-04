@@ -7,9 +7,12 @@ import { INK } from './report.js';
 
 const ARM = '#F59E0B', BONE = 'rgba(241,245,249,.75)', TAG = 'rgba(19,24,34,.88)', TAG_EDGE = '#2E374C', TEXT = '#F1F5F9';
 
+/** @type {WeakMap<CanvasRenderingContext2D, DrawingUtils>} one per canvas rather than one per frame drawn */
+const utils = new WeakMap();
+
 /**
  * @param {CanvasRenderingContext2D} ctx sized to the video
- * @param {import('./contracts.js').Frame} frame
+ * @param {import('./contracts.js').Frame | undefined} frame nothing to draw: just clears
  * @param {{ hand: import('./contracts.js').Hand, skeleton: boolean, angles: boolean, elbow?: number, knee?: number }} opts
  */
 export function drawPose(ctx, frame, { hand, skeleton, angles, elbow, knee }) {
@@ -18,7 +21,8 @@ export function drawPose(ctx, frame, { hand, skeleton, angles, elbow, knee }) {
   if (!frame?.lm) return;
   const S = SIDE[hand], lm = frame.lm, s = width / 300; // strokes and text scale with the video size
   if (skeleton) {
-    const du = new DrawingUtils(ctx);
+    let du = utils.get(ctx);
+    if (!du) utils.set(ctx, (du = new DrawingUtils(ctx)));
     du.drawConnectors(lm, PoseLandmarker.POSE_CONNECTIONS, { color: BONE, lineWidth: 1.5 * s });
     du.drawLandmarks(lm, { color: BONE, radius: 1 * s, lineWidth: 0 });
     du.drawConnectors(lm, [[S.sh, S.el], [S.el, S.wr], [S.wr, S.idx]].map(([start, end]) => ({ start, end })), { color: ARM, lineWidth: 3.5 * s });

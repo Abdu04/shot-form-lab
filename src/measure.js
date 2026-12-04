@@ -20,18 +20,22 @@ export function measure(K, s, mo, hand) {
   /** @param {number} i @param {number[]} a @param {number[]} b */
   const either = (i, a, b) => Math.max(conf(i, ...a), conf(i, ...b)); // left or right side, whichever was seen
   const { dip, set, top, release, snap, hold, gTop, apex, eMax, held, jump, late, cut } = mo;
+  /** @param {number[]} a @param {number} i a moment, -1 when it wasn't found */
+  const at = (a, i) => (i < 0 ? NaN : a[i]);
   const clipped = cut && held < HOLD_MIN_S;
   return {
-    knee: { frame: dip, v: s.knee[dip], conf: Math.max(conf(dip, ...LEGS[0]), conf(dip, ...LEGS[1])) },
-    setElbow: { frame: set, v: s.elbow[set], conf: conf(set, S.sh, S.el, S.wr) },
-    alignment: { frame: set, v: s.flare[set], conf: conf(set, S.sh, S.el, S.wr, G.sh) },
+    knee: { frame: dip, v: at(s.knee, dip), conf: Math.max(conf(dip, ...LEGS[0]), conf(dip, ...LEGS[1])) },
+    setElbow: { frame: set, v: at(s.elbow, set), conf: conf(set, S.sh, S.el, S.wr) },
+    alignment: { frame: set, v: at(s.flare, set), conf: conf(set, S.sh, S.el, S.wr, G.sh) },
     extension: { frame: top, v: eMax, conf: conf(top, S.sh, S.el, S.wr) },
-    releaseHeight: { frame: release, v: s.arm[release], conf: conf(release, S.hip, S.sh, S.el) },
-    wristSnap: { frame: snap, v: 180 - s.wrist[snap], conf: conf(snap, S.el, S.wr, S.idx) },
+    releaseHeight: { frame: release, v: at(s.arm, release), conf: conf(release, S.hip, S.sh, S.el) },
+    wristSnap: { frame: snap, v: 180 - at(s.wrist, snap), conf: conf(snap, S.el, S.wr, S.idx) },
     hold: { frame: hold, v: held, conf: clipped ? 0 : conf(hold, S.sh, S.el, S.wr),
       nograde: clipped ? 'Not graded: the clip ended (or lost your arm) during the follow-through. Keep filming 1 s after the release.' : undefined },
-    guideHand: { frame: gTop, v: s.guide[gTop] - s.guide[set], conf: Math.min(conf(set, G.sh, G.el, G.wr), conf(gTop, G.sh, G.el, G.wr)) },
-    timing: { frame: apex, v: jump >= MIN_JUMP ? late : NaN, conf: Math.min(either(dip, [27], [28]), either(apex, [27], [28])) },
-    lean: { frame: release, v: s.lean[release], conf: either(release, [11, 23], [12, 24]) },
+    guideHand: { frame: gTop, v: at(s.guide, gTop) - at(s.guide, set), conf: Math.min(conf(set, G.sh, G.el, G.wr), conf(gTop, G.sh, G.el, G.wr)) },
+    // NaN jump = feet or head unseen; a jump under MIN_JUMP = a set shot (the rule's own na text)
+    timing: { frame: apex, v: jump >= MIN_JUMP ? late : NaN, conf: Math.min(either(dip, [27], [28]), either(apex, [27], [28])),
+      nograde: isNaN(jump) ? 'Not measured: your feet or head were out of view, so the jump couldn\'t be read. Film from head to feet.' : undefined },
+    lean: { frame: release, v: at(s.lean, release), conf: either(release, [11, 23], [12, 24]) },
   };
 }

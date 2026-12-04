@@ -56,4 +56,10 @@ test('timeline draws both curves, breaks them at gaps, and marks each phase in o
   assert.equal(html.split('<path d="M').length - 1, 2);
   const gap = renderTimeline({ ...r, elbow: r.elbow.map((v, i) => (i === 5 ? NaN : v)) }, r.elbow.length);
   assert.equal((gap.match(/d="[^"]*"/g) ?? [])[1].split('M').length - 1, 2, 'a missing frame starts a new segment');
+  const noDip = renderTimeline({ ...r, moments: { ...r.moments, dip: -1 } }, r.elbow.length);
+  assert.ok(!noDip.includes('data-k="dip"') && noDip.includes('data-k="set"'), 'a phase that was not found gets no marker');
+});
+
+test('the history note says when old shots were dropped to make room', () => {
+  assert.match(historyNote(30, '', 20), /^30 shots saved on this device\. Storage was nearly full, so the 20 oldest were removed\./);
 });

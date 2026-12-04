@@ -92,9 +92,13 @@ export function renderRows(metrics) {
   }).join('');
 }
 
-/** @param {number} count saved shots @param {string} [saveError] replaces the note when this shot couldn't be saved */
-export function historyNote(count, saveError) {
+/**
+ * @param {number} count saved shots @param {string} [saveError] replaces the note when this shot couldn't be saved
+ * @param {number} [dropped] old shots removed to make room for this one
+ */
+export function historyNote(count, saveError, dropped = 0) {
   if (saveError) return saveError;
+  if (dropped) return `${count} shot${count > 1 ? 's' : ''} saved on this device. Storage was nearly full, so the ${dropped} oldest were removed.`;
   return count > 1
     ? `${count} shots saved on this device. Each new clip adds one; clear them to start a new session.`
     : 'Analyze a few more shots to see your averages, spread and trends here. Shots are saved on this device only.';
@@ -128,7 +132,7 @@ export function sparkline(t, total) {
 
 /**
  * The scrubber's plot: shooting-elbow and knee angle across the clip, a 90° reference line, and one keyframe marker per
- * phase (data-k, so the page lights up the one you're on). x runs 0–1000 over the clip; the page lays its playhead on top.
+ * phase found (data-k, so the page lights up the one you're on). x runs 0–1000 over the clip; the page lays its playhead on top.
  * @param {{ elbow: number[], knee: number[], moments: import('./contracts.js').Moments }} r
  * @param {number} n frames in the clip
  * @returns {string}
@@ -144,5 +148,6 @@ export function renderTimeline({ elbow, knee, moments }, n) {
       <line x1="0" x2="1000" y1="${y90}" y2="${y90}" stroke="${INK.grid}"/>
       <path d="${path(knee)}" stroke="${INK.knee}"/><path d="${path(elbow)}" stroke="${INK.elbow}"/></svg>
     <span class="tl-tick" style="top:${y90}%">90°</span>${
-    PHASES.map(([k]) => `<i class="kf" data-k="${k}" style="left:${(X(moments[k]) / 10).toFixed(2)}%"></i>`).join('')}`;
+    PHASES.filter(([k]) => moments[k] >= 0) // a phase that wasn't found (no dip in a close-up) gets no marker
+      .map(([k]) => `<i class="kf" data-k="${k}" style="left:${(X(moments[k]) / 10).toFixed(2)}%"></i>`).join('')}`;
 }
