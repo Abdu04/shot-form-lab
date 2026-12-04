@@ -1,6 +1,7 @@
 // @ts-check
 // The analysis pipeline: validate the frames, smooth them (kinematics.js), find the shot's moments, grade each reading.
-import { SIDE, LEGS, track, series, argmin, argmax, median, deg, sub } from './kinematics.js';
+import { SIDE, LEGS, track, series } from './kinematics.js';
+import { findMoments, cameraView, ASSUMED_VIEW } from './phases.js';
 
 const CONF_MIN = 0.6; // metrics read below this are shown but not graded
 // One camera can't see depth well. Forward/back movements (knee bend, elbow, release) run along depth when you face the
@@ -45,7 +46,6 @@ function validate(frames, hand, dt) {
 export function analyze(frames, hand = 'right', dt = 1 / 30) {
   validate(frames, hand, dt);
   const other = hand === 'right' ? 'left' : 'right', S = SIDE[hand], G = SIDE[other];
-  const n = frames.length, sec = s => Math.round(s / dt);
   if (frames.filter(f => f?.w).length < 10)
     return { error: "Couldn't find a person in enough frames. Keep your whole body in view and try again." };
 
@@ -53,51 +53,14 @@ export function analyze(frames, hand = 'right', dt = 1 / 30) {
   const conf = (i, ...js) => (i < 0 ? 0 : Math.min(...js.map(j => K[j][i].c)));
   const either = (i, a, b) => Math.max(conf(i, ...a), conf(i, ...b)); // left or right side, whichever was seen
 
-  const { elbow, arm, wrist, guide, knee, flare, lean, wristY, shY, hipY, footY, speed } = series(K, hand, dt);
-
-  // shortcut: phases come from the body, not the ball; add ball tracking if release timing looks off
-  const warnings = [];
-  const above = i => wristY[i] < shY[i];
-  const raised = i => wristY[i] < shY[i] / 2; // hand above mid-chest: excludes holding the ball at the waist
-  // the other hand finishing clearly higher means the wrong hand is picked, or a mirrored selfie video swapped them
-  const highest = j => Math.min(...K[j].map(p => p.y).filter(y => !isNaN(y)));
-  const Other = other[0].toUpperCase() + other.slice(1);
-  const handHint = highest(G.wr) < highest(S.wr) - 0.1
-    ? `Your ${other} hand went highest: if you shoot ${other}-handed (or the video is mirrored), switch to ${Other} hand.` : '';
-  if (handHint) warnings.push(handHint);
-  const peak = argmin(wristY, 0, n - 1); // highest hand relative to the body: inside the follow-through
-  const set = argmin(elbow, peak - sec(1.2), peak, raised); // most bent elbow while the ball is up
-  const top = argmax(elbow, set, peak + sec(0.5)), eMax = elbow[top];
-  if (peak < 0 || set < 0 || top < 0 || !(eMax - elbow[set] >= 30))
-    return { error: `Couldn't find a shooting motion: the arm never went from bent to straight. Film one full shot. ${handHint}`.trim() };
-  // release = fastest hand relative to the body, above the shoulder, in the second half of the elbow opening: the
-  // ball can't leave a mostly bent arm, and in the air it leaves once the hand starts slowing against the body
-  const release = argmax(speed, set, peak, i => above(i) && elbow[i] >= (elbow[set] + eMax) / 2);
-  if (release < 0)
-    return { error: "Couldn't track your shooting hand going up. Film one full shot with your whole body in frame." };
-  let dip = argmax(hipY, release - sec(1.5), release); // lowest hips = bottom of the load
-  if (dip < 0) { dip = argmin(knee, release - sec(1.5), release); warnings.push('Your hips were hidden, so the dip was found from your knee angle instead.'); }
-  const apex = argmin(footY, dip, release + sec(0.6));
-  const bodyH = footY[dip] - K[0][dip].iy;
-  const jump = (footY[dip] - footY[apex]) / bodyH;
-  const snap = argmin(wrist, release, release + sec(0.5));
-  let hold = release;
-  // "holding" = staying near your own full extension, so a short arm isn't also flagged as a dropped arm
-  while (hold < n - 1 && elbow[hold + 1] >= eMax - 15 && above(hold + 1)) hold++;
-  const held = (hold - release) * dt;
-  const cut = hold === n - 1 || isNaN(elbow[hold + 1] + wristY[hold + 1]); // clip ended or arm lost, not dropped
-  const gTop = argmax(guide, set, release + 3);
-  const late = (release - apex) * dt, fl = flare[set];
-  // camera angle from the shoulder and hip lines during the shot: 0° = facing the camera, 90° = side-on
-  const lines = [], nearGap = [];
-  for (let i = dip; i <= release; i++) {
-    for (const [a, b] of [[S.sh, G.sh], [S.hip, G.hip]]) { const L = sub(K[a][i], K[b][i]); lines.push(deg(Math.atan2(Math.abs(L[2]), Math.abs(L[0])))); }
-    nearGap.push(K[S.sh][i].z - K[G.sh][i].z); // world z grows away from the camera
-  }
-  const view = median(lines), vr = ((isNaN(view) ? 45 : view) * Math.PI) / 180; // unknown: assume the 45° middle
+  const s = series(K, hand, dt), { elbow, arm, wrist, guide, knee, flare, lean } = s;
+  const found = findMoments(s, hand, dt);
+  if ('error' in found) return { error: found.error };
+  const moments = found.moments, { set, release, apex, snap, hold, dip, top, gTop, eMax, held, jump, late, cut } = moments;
+  const fl = flare[set];
+  const cam = cameraView(K, hand, dip, release), warnings = [...found.warnings, ...cam.warnings];
+  const vr = ((cam.known ? cam.view : ASSUMED_VIEW) * Math.PI) / 180;
   const depth = { sag: Math.cos(vr), front: Math.sin(vr) }; // share of each movement plane that runs along depth
-  if (median(nearGap) > 0.05 && view > 25)
-    warnings.push(`You were filmed from your guide-hand side, so your shooting arm was partly behind your body. Film from your ${hand}-hand side.`);
 
   // impact = what it costs your accuracy when it's off (3 = most). Ranges are typical coaching/biomechanics values.
   // plane: which way the movement runs (sag = forward/back, front = side to side, none = timing); u = base ± margin
@@ -211,7 +174,7 @@ export function analyze(frames, hand = 'right', dt = 1 / 30) {
     Object.assign(m, { also: also.map(s => s.name), load: also.reduce((a, s) => a + s.weight, m.weight) });
   }
   focus.sort((a, b) => b.load - a.load);
-  return { dip, set, release, apex, snap, elbow, knee, metrics, focus, warnings, view: r0(view) };
+  return { moments, elbow, knee, metrics, focus, warnings, view: r0(cam.view) };
 }
 
 // Shot history. shots = [{ at, v: { [metric name]: graded value } }], oldest first; metrics = this shot's, for ranges and order.

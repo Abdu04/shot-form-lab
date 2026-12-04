@@ -262,7 +262,7 @@ import { analyze, trends } from './src/analyze.js';
   async function go(i) {
     if (!frames[i] || busy) return;
     scrub.value = i;
-    for (const b of document.querySelectorAll('[data-k]')) b.classList.toggle('on', res?.[b.dataset.k] === i);
+    for (const b of document.querySelectorAll('[data-k]')) b.classList.toggle('on', res?.moments?.[b.dataset.k] === i);
     const key = document.querySelector('.keys .on');
     $('at').textContent = `${i + 1}/${frames.length} · ${frames[i].t.toFixed(2)} s${key ? ` · ${key.textContent}` : ''}`;
     await seek(frames[i].t);
@@ -364,7 +364,7 @@ import { analyze, trends } from './src/analyze.js';
       lock(false);
       clipAt = Date.now();
       show(analyze(frames, hand, STEP));
-      if (res && !res.error) go(res.release);
+      if (res && !res.error) go(res.moments.release);
     } catch (e) {
       lock(false);
       say(e.message || 'Something went wrong reading that video.');
@@ -381,7 +381,7 @@ import { analyze, trends } from './src/analyze.js';
     const b = e.target.closest('[data-k],[data-f],[data-step]');
     if (!b || !res || res.error) return;
     if (b.dataset.step) return step(+b.dataset.step);
-    go(b.dataset.k ? res[b.dataset.k] : +b.dataset.f);
+    go(b.dataset.k ? res.moments[b.dataset.k] : +b.dataset.f);
     $('stage').scrollIntoView({ block: 'nearest' });
   });
 
