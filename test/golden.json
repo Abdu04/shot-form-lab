@@ -1,0 +1,1371 @@
+{
+ "good": {
+  "moments": {
+   "dip": 10,
+   "set": 16,
+   "release": 21,
+   "apex": 21,
+   "snap": 27
+  },
+  "view": 45,
+  "warnings": [],
+  "metrics": [
+   [
+    "Knee bend at the dip",
+    "ok",
+    123.68,
+    "124°",
+    null,
+    "±12°",
+    0.95
+   ],
+   [
+    "Elbow at the set point",
+    "ok",
+    84.16,
+    "84°",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Elbow alignment",
+    "ok",
+    0,
+    "0° out",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Arm extension",
+    "ok",
+    173.79,
+    "174°",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Release height",
+    "ok",
+    150.98,
+    "151°",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Wrist snap",
+    "ok",
+    61.04,
+    "61° of flex",
+    null,
+    "±18°",
+    0.95
+   ],
+   [
+    "Follow-through hold",
+    "ok",
+    0.43,
+    "0.43 s",
+    null,
+    "±0.07 s",
+    0.95
+   ],
+   [
+    "Guide hand",
+    "ok",
+    0,
+    "0° change",
+    null,
+    "±16°",
+    0.95
+   ],
+   [
+    "Release timing",
+    "ok",
+    0,
+    "0.00 s before peak",
+    null,
+    "±0.05 s",
+    0.95
+   ],
+   [
+    "Body lean at release",
+    "ok",
+    0,
+    "0°",
+    null,
+    "±12°",
+    0.95
+   ]
+  ],
+  "focus": []
+ },
+ "guideBadNoDip": {
+  "moments": {
+   "dip": 15,
+   "set": 16,
+   "release": 21,
+   "apex": 21,
+   "snap": 27
+  },
+  "view": 45,
+  "warnings": [],
+  "metrics": [
+   [
+    "Knee bend at the dip",
+    "fix",
+    170,
+    "170°",
+    "35° outside the range",
+    "±12°",
+    0.95
+   ],
+   [
+    "Elbow at the set point",
+    "ok",
+    84.16,
+    "84°",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Elbow alignment",
+    "ok",
+    0,
+    "0° out",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Arm extension",
+    "ok",
+    173.79,
+    "174°",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Release height",
+    "ok",
+    150.98,
+    "151°",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Wrist snap",
+    "ok",
+    61.04,
+    "61° of flex",
+    null,
+    "±18°",
+    0.95
+   ],
+   [
+    "Follow-through hold",
+    "ok",
+    0.43,
+    "0.43 s",
+    null,
+    "±0.07 s",
+    0.95
+   ],
+   [
+    "Guide hand",
+    "fix",
+    64.8,
+    "65° change",
+    "35° outside the range",
+    "±16°",
+    0.95
+   ],
+   [
+    "Release timing",
+    "ok",
+    0,
+    "0.00 s before peak",
+    null,
+    "±0.05 s",
+    0.95
+   ],
+   [
+    "Body lean at release",
+    "ok",
+    0,
+    "0°",
+    null,
+    "±12°",
+    0.95
+   ]
+  ],
+  "focus": [
+   "Guide hand",
+   "Knee bend at the dip"
+  ]
+ },
+ "shortArmSide": {
+  "moments": {
+   "dip": 10,
+   "set": 16,
+   "release": 21,
+   "apex": 21,
+   "snap": 27
+  },
+  "view": 90,
+  "warnings": [],
+  "metrics": [
+   [
+    "Knee bend at the dip",
+    "ok",
+    123.68,
+    "124°",
+    null,
+    "±4°",
+    0.95
+   ],
+   [
+    "Elbow at the set point",
+    "ok",
+    84.31,
+    "84°",
+    null,
+    "±5°",
+    0.95
+   ],
+   [
+    "Elbow alignment",
+    "skip",
+    0,
+    "0° in",
+    null,
+    "±17°",
+    0
+   ],
+   [
+    "Arm extension",
+    "fix",
+    153.39,
+    "153°",
+    "7° outside the range",
+    "±5°",
+    0.95
+   ],
+   [
+    "Release height",
+    "ok",
+    150.98,
+    "151°",
+    null,
+    "±5°",
+    0.95
+   ],
+   [
+    "Wrist snap",
+    "ok",
+    61.04,
+    "61° of flex",
+    null,
+    "±10°",
+    0.95
+   ],
+   [
+    "Follow-through hold",
+    "ok",
+    0.47,
+    "0.47 s",
+    null,
+    "±0.07 s",
+    0.95
+   ],
+   [
+    "Guide hand",
+    "ok",
+    0,
+    "0° change",
+    null,
+    "±8°",
+    0.95
+   ],
+   [
+    "Release timing",
+    "ok",
+    0,
+    "0.00 s before peak",
+    null,
+    "±0.05 s",
+    0.95
+   ],
+   [
+    "Body lean at release",
+    "ok",
+    0,
+    "0°",
+    null,
+    "±4°",
+    0.95
+   ]
+  ],
+  "focus": [
+   "Arm extension"
+  ]
+ },
+ "noisy": {
+  "moments": {
+   "dip": 10,
+   "set": 16,
+   "release": 21,
+   "apex": 21,
+   "snap": 36
+  },
+  "view": 45,
+  "warnings": [],
+  "metrics": [
+   [
+    "Knee bend at the dip",
+    "ok",
+    125.53,
+    "126°",
+    null,
+    "±12°",
+    0.81
+   ],
+   [
+    "Elbow at the set point",
+    "ok",
+    84.73,
+    "85°",
+    null,
+    "±13°",
+    0.81
+   ],
+   [
+    "Elbow alignment",
+    "ok",
+    3.5,
+    "3° out",
+    null,
+    "±14°",
+    0.81
+   ],
+   [
+    "Arm extension",
+    "ok",
+    176.04,
+    "176°",
+    null,
+    "±13°",
+    0.81
+   ],
+   [
+    "Release height",
+    "ok",
+    150.89,
+    "151°",
+    null,
+    "±13°",
+    0.81
+   ],
+   [
+    "Wrist snap",
+    "ok",
+    61.52,
+    "62° of flex",
+    null,
+    "±18°",
+    0.81
+   ],
+   [
+    "Follow-through hold",
+    "ok",
+    0.43,
+    "0.43 s",
+    null,
+    "±0.07 s",
+    0.81
+   ],
+   [
+    "Guide hand",
+    "ok",
+    5.63,
+    "6° change",
+    null,
+    "±16°",
+    0.81
+   ],
+   [
+    "Release timing",
+    "ok",
+    0,
+    "0.00 s before peak",
+    null,
+    "±0.05 s",
+    0.81
+   ],
+   [
+    "Body lean at release",
+    "ok",
+    0.41,
+    "0°",
+    null,
+    "±12°",
+    0.81
+   ]
+  ],
+  "focus": []
+ },
+ "side": {
+  "moments": {
+   "dip": 10,
+   "set": 16,
+   "release": 21,
+   "apex": 21,
+   "snap": 27
+  },
+  "view": 90,
+  "warnings": [],
+  "metrics": [
+   [
+    "Knee bend at the dip",
+    "ok",
+    123.68,
+    "124°",
+    null,
+    "±4°",
+    0.95
+   ],
+   [
+    "Elbow at the set point",
+    "ok",
+    84.16,
+    "84°",
+    null,
+    "±5°",
+    0.95
+   ],
+   [
+    "Elbow alignment",
+    "skip",
+    0,
+    "0° in",
+    null,
+    "±17°",
+    0
+   ],
+   [
+    "Arm extension",
+    "ok",
+    173.79,
+    "174°",
+    null,
+    "±5°",
+    0.95
+   ],
+   [
+    "Release height",
+    "ok",
+    150.98,
+    "151°",
+    null,
+    "±5°",
+    0.95
+   ],
+   [
+    "Wrist snap",
+    "ok",
+    61.04,
+    "61° of flex",
+    null,
+    "±10°",
+    0.95
+   ],
+   [
+    "Follow-through hold",
+    "ok",
+    0.43,
+    "0.43 s",
+    null,
+    "±0.07 s",
+    0.95
+   ],
+   [
+    "Guide hand",
+    "ok",
+    0,
+    "0° change",
+    null,
+    "±8°",
+    0.95
+   ],
+   [
+    "Release timing",
+    "ok",
+    0,
+    "0.00 s before peak",
+    null,
+    "±0.05 s",
+    0.95
+   ],
+   [
+    "Body lean at release",
+    "ok",
+    0,
+    "0°",
+    null,
+    "±4°",
+    0.95
+   ]
+  ],
+  "focus": []
+ },
+ "hiddenGuide": {
+  "moments": {
+   "dip": 10,
+   "set": 16,
+   "release": 21,
+   "apex": 21,
+   "snap": 27
+  },
+  "view": 45,
+  "warnings": [],
+  "metrics": [
+   [
+    "Knee bend at the dip",
+    "ok",
+    123.68,
+    "124°",
+    null,
+    "±12°",
+    0.95
+   ],
+   [
+    "Elbow at the set point",
+    "ok",
+    84.16,
+    "84°",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Elbow alignment",
+    "ok",
+    0,
+    "0° out",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Arm extension",
+    "ok",
+    173.79,
+    "174°",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Release height",
+    "ok",
+    150.98,
+    "151°",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Wrist snap",
+    "ok",
+    61.04,
+    "61° of flex",
+    null,
+    "±18°",
+    0.95
+   ],
+   [
+    "Follow-through hold",
+    "ok",
+    0.43,
+    "0.43 s",
+    null,
+    "±0.07 s",
+    0.95
+   ],
+   [
+    "Guide hand",
+    "na",
+    null,
+    "—",
+    null,
+    "±16°",
+    0
+   ],
+   [
+    "Release timing",
+    "ok",
+    0,
+    "0.00 s before peak",
+    null,
+    "±0.05 s",
+    0.95
+   ],
+   [
+    "Body lean at release",
+    "ok",
+    0,
+    "0°",
+    null,
+    "±12°",
+    0.95
+   ]
+  ],
+  "focus": []
+ },
+ "shortArm45": {
+  "moments": {
+   "dip": 10,
+   "set": 16,
+   "release": 21,
+   "apex": 21,
+   "snap": 27
+  },
+  "view": 45,
+  "warnings": [],
+  "metrics": [
+   [
+    "Knee bend at the dip",
+    "ok",
+    123.68,
+    "124°",
+    null,
+    "±12°",
+    0.95
+   ],
+   [
+    "Elbow at the set point",
+    "ok",
+    84.31,
+    "84°",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Elbow alignment",
+    "ok",
+    0,
+    "0° in",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Arm extension",
+    "close",
+    153.39,
+    "153°",
+    "7° outside the range",
+    "±13°",
+    0.95
+   ],
+   [
+    "Release height",
+    "ok",
+    150.98,
+    "151°",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Wrist snap",
+    "ok",
+    61.04,
+    "61° of flex",
+    null,
+    "±18°",
+    0.95
+   ],
+   [
+    "Follow-through hold",
+    "ok",
+    0.47,
+    "0.47 s",
+    null,
+    "±0.07 s",
+    0.95
+   ],
+   [
+    "Guide hand",
+    "ok",
+    0,
+    "0° change",
+    null,
+    "±16°",
+    0.95
+   ],
+   [
+    "Release timing",
+    "ok",
+    0,
+    "0.00 s before peak",
+    null,
+    "±0.05 s",
+    0.95
+   ],
+   [
+    "Body lean at release",
+    "ok",
+    0,
+    "0°",
+    null,
+    "±12°",
+    0.95
+   ]
+  ],
+  "focus": []
+ },
+ "front": {
+  "moments": {
+   "dip": 10,
+   "set": 16,
+   "release": 21,
+   "apex": 21,
+   "snap": 27
+  },
+  "view": 0,
+  "warnings": [],
+  "metrics": [
+   [
+    "Knee bend at the dip",
+    "skip",
+    123.68,
+    "124°",
+    null,
+    "±16°",
+    0
+   ],
+   [
+    "Elbow at the set point",
+    "skip",
+    84.16,
+    "84°",
+    null,
+    "±17°",
+    0
+   ],
+   [
+    "Elbow alignment",
+    "ok",
+    0,
+    "0° out",
+    null,
+    "±5°",
+    0.95
+   ],
+   [
+    "Arm extension",
+    "skip",
+    173.79,
+    "174°",
+    null,
+    "±17°",
+    0
+   ],
+   [
+    "Release height",
+    "skip",
+    150.98,
+    "151°",
+    null,
+    "±17°",
+    0
+   ],
+   [
+    "Wrist snap",
+    "skip",
+    61.04,
+    "61° of flex",
+    null,
+    "±22°",
+    0
+   ],
+   [
+    "Follow-through hold",
+    "ok",
+    0.43,
+    "0.43 s",
+    null,
+    "±0.07 s",
+    0.95
+   ],
+   [
+    "Guide hand",
+    "skip",
+    0,
+    "0° change",
+    null,
+    "±20°",
+    0
+   ],
+   [
+    "Release timing",
+    "ok",
+    0,
+    "0.00 s before peak",
+    null,
+    "±0.05 s",
+    0.95
+   ],
+   [
+    "Body lean at release",
+    "skip",
+    0,
+    "0°",
+    null,
+    "±16°",
+    0
+   ]
+  ],
+  "focus": []
+ },
+ "lefty": {
+  "moments": {
+   "dip": 10,
+   "set": 16,
+   "release": 21,
+   "apex": 21,
+   "snap": 27
+  },
+  "view": 45,
+  "warnings": [],
+  "metrics": [
+   [
+    "Knee bend at the dip",
+    "ok",
+    123.68,
+    "124°",
+    null,
+    "±12°",
+    0.95
+   ],
+   [
+    "Elbow at the set point",
+    "ok",
+    84.16,
+    "84°",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Elbow alignment",
+    "ok",
+    0,
+    "0° in",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Arm extension",
+    "ok",
+    173.79,
+    "174°",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Release height",
+    "ok",
+    150.98,
+    "151°",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Wrist snap",
+    "ok",
+    61.04,
+    "61° of flex",
+    null,
+    "±18°",
+    0.95
+   ],
+   [
+    "Follow-through hold",
+    "ok",
+    0.43,
+    "0.43 s",
+    null,
+    "±0.07 s",
+    0.95
+   ],
+   [
+    "Guide hand",
+    "ok",
+    0,
+    "0° change",
+    null,
+    "±16°",
+    0.95
+   ],
+   [
+    "Release timing",
+    "ok",
+    0,
+    "0.00 s before peak",
+    null,
+    "±0.05 s",
+    0.95
+   ],
+   [
+    "Body lean at release",
+    "ok",
+    0,
+    "0°",
+    null,
+    "±12°",
+    0.95
+   ]
+  ],
+  "focus": []
+ },
+ "wrongHand": {
+  "error": "Couldn't find a shooting motion: the arm never went from bent to straight. Film one full shot. Your left hand went highest: if you shoot left-handed (or the video is mirrored), switch to Left hand."
+ },
+ "filmedGuideSide": {
+  "moments": {
+   "dip": 10,
+   "set": 16,
+   "release": 21,
+   "apex": 21,
+   "snap": 27
+  },
+  "view": 45,
+  "warnings": [
+   "You were filmed from your guide-hand side, so your shooting arm was partly behind your body. Film from your right-hand side."
+  ],
+  "metrics": [
+   [
+    "Knee bend at the dip",
+    "ok",
+    123.68,
+    "124°",
+    null,
+    "±12°",
+    0.95
+   ],
+   [
+    "Elbow at the set point",
+    "ok",
+    84.16,
+    "84°",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Elbow alignment",
+    "ok",
+    0,
+    "0° out",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Arm extension",
+    "ok",
+    173.79,
+    "174°",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Release height",
+    "ok",
+    150.98,
+    "151°",
+    null,
+    "±13°",
+    0.95
+   ],
+   [
+    "Wrist snap",
+    "ok",
+    61.04,
+    "61° of flex",
+    null,
+    "±18°",
+    0.95
+   ],
+   [
+    "Follow-through hold",
+    "ok",
+    0.43,
+    "0.43 s",
+    null,
+    "±0.07 s",
+    0.95
+   ],
+   [
+    "Guide hand",
+    "ok",
+    0,
+    "0° change",
+    null,
+    "±16°",
+    0.95
+   ],
+   [
+    "Release timing",
+    "ok",
+    0,
+    "0.00 s before peak",
+    null,
+    "±0.05 s",
+    0.95
+   ],
+   [
+    "Body lean at release",
+    "ok",
+    0,
+    "0°",
+    null,
+    "±12°",
+    0.95
+   ]
+  ],
+  "focus": []
+ },
+ "pushNoDip": {
+  "moments": {
+   "dip": 15,
+   "set": 16,
+   "release": 21,
+   "apex": 21,
+   "snap": 27
+  },
+  "view": 90,
+  "warnings": [],
+  "metrics": [
+   [
+    "Knee bend at the dip",
+    "fix",
+    170,
+    "170°",
+    "35° outside the range",
+    "±4°",
+    0.95
+   ],
+   [
+    "Elbow at the set point",
+    "fix",
+    111.48,
+    "111°",
+    "11° outside the range",
+    "±5°",
+    0.95
+   ],
+   [
+    "Elbow alignment",
+    "skip",
+    0,
+    "0° in",
+    null,
+    "±17°",
+    0
+   ],
+   [
+    "Arm extension",
+    "ok",
+    173.25,
+    "173°",
+    null,
+    "±5°",
+    0.95
+   ],
+   [
+    "Release height",
+    "ok",
+    150.98,
+    "151°",
+    null,
+    "±5°",
+    0.95
+   ],
+   [
+    "Wrist snap",
+    "ok",
+    61.04,
+    "61° of flex",
+    null,
+    "±10°",
+    0.95
+   ],
+   [
+    "Follow-through hold",
+    "ok",
+    0.43,
+    "0.43 s",
+    null,
+    "±0.07 s",
+    0.95
+   ],
+   [
+    "Guide hand",
+    "ok",
+    0,
+    "0° change",
+    null,
+    "±8°",
+    0.95
+   ],
+   [
+    "Release timing",
+    "ok",
+    0,
+    "0.00 s before peak",
+    null,
+    "±0.05 s",
+    0.95
+   ],
+   [
+    "Body lean at release",
+    "ok",
+    0,
+    "0°",
+    null,
+    "±4°",
+    0.95
+   ]
+  ],
+  "focus": [
+   "Knee bend at the dip"
+  ]
+ },
+ "pushSide": {
+  "moments": {
+   "dip": 10,
+   "set": 16,
+   "release": 21,
+   "apex": 21,
+   "snap": 27
+  },
+  "view": 90,
+  "warnings": [],
+  "metrics": [
+   [
+    "Knee bend at the dip",
+    "ok",
+    123.68,
+    "124°",
+    null,
+    "±4°",
+    0.95
+   ],
+   [
+    "Elbow at the set point",
+    "fix",
+    111.48,
+    "111°",
+    "11° outside the range",
+    "±5°",
+    0.95
+   ],
+   [
+    "Elbow alignment",
+    "skip",
+    0,
+    "0° in",
+    null,
+    "±17°",
+    0
+   ],
+   [
+    "Arm extension",
+    "ok",
+    173.25,
+    "173°",
+    null,
+    "±5°",
+    0.95
+   ],
+   [
+    "Release height",
+    "ok",
+    150.98,
+    "151°",
+    null,
+    "±5°",
+    0.95
+   ],
+   [
+    "Wrist snap",
+    "ok",
+    61.04,
+    "61° of flex",
+    null,
+    "±10°",
+    0.95
+   ],
+   [
+    "Follow-through hold",
+    "ok",
+    0.43,
+    "0.43 s",
+    null,
+    "±0.07 s",
+    0.95
+   ],
+   [
+    "Guide hand",
+    "ok",
+    0,
+    "0° change",
+    null,
+    "±8°",
+    0.95
+   ],
+   [
+    "Release timing",
+    "ok",
+    0,
+    "0.00 s before peak",
+    null,
+    "±0.05 s",
+    0.95
+   ],
+   [
+    "Body lean at release",
+    "ok",
+    0,
+    "0°",
+    null,
+    "±4°",
+    0.95
+   ]
+  ],
+  "focus": [
+   "Elbow at the set point"
+  ]
+ },
+ "pushGuide": {
+  "moments": {
+   "dip": 15,
+   "set": 16,
+   "release": 21,
+   "apex": 21,
+   "snap": 27
+  },
+  "view": 90,
+  "warnings": [],
+  "metrics": [
+   [
+    "Knee bend at the dip",
+    "fix",
+    170,
+    "170°",
+    "35° outside the range",
+    "±4°",
+    0.95
+   ],
+   [
+    "Elbow at the set point",
+    "fix",
+    111.48,
+    "111°",
+    "11° outside the range",
+    "±5°",
+    0.95
+   ],
+   [
+    "Elbow alignment",
+    "skip",
+    0,
+    "0° in",
+    null,
+    "±17°",
+    0
+   ],
+   [
+    "Arm extension",
+    "ok",
+    173.25,
+    "173°",
+    null,
+    "±5°",
+    0.95
+   ],
+   [
+    "Release height",
+    "ok",
+    150.98,
+    "151°",
+    null,
+    "±5°",
+    0.95
+   ],
+   [
+    "Wrist snap",
+    "ok",
+    61.04,
+    "61° of flex",
+    null,
+    "±10°",
+    0.95
+   ],
+   [
+    "Follow-through hold",
+    "ok",
+    0.43,
+    "0.43 s",
+    null,
+    "±0.07 s",
+    0.95
+   ],
+   [
+    "Guide hand",
+    "fix",
+    64.8,
+    "65° change",
+    "35° outside the range",
+    "±8°",
+    0.95
+   ],
+   [
+    "Release timing",
+    "ok",
+    0,
+    "0.00 s before peak",
+    null,
+    "±0.05 s",
+    0.95
+   ],
+   [
+    "Body lean at release",
+    "ok",
+    0,
+    "0°",
+    null,
+    "±4°",
+    0.95
+   ]
+  ],
+  "focus": [
+   "Knee bend at the dip",
+   "Guide hand"
+  ]
+ }
+}
