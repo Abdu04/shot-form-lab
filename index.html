@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shot Form Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a coach on the baseline: short, direct, encouraging
+   IDEA: a coach's clipboard with your shot frozen on it
+   PICTURE: your own clip with a tracked skeleton; a sketched shooter before you load one
+   COLOUR and TYPE: basketball orange field, court-dark stage, ink; Oswald like jersey lettering + Inter
+   LAYOUT: one phone-width column: title band, stage, key moments, report */
+:root{color-scheme:light dark;--bg:light-dark(#fffdfb,#15110e);--ink:light-dark(#1a140f,#f3ede6);--mute:light-dark(#62574d,#b3a79b);--line:light-dark(#eadfd3,#2e2620);--ball:#e8590c;--court:#1b1511}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:860px;margin:auto}
+h1,h2,.num{font-family:Oswald,Impact,sans-serif;font-weight:600;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(36px,6vw,52px);margin:0 0 6px}
+h2{font-size:28px;margin:32px 0 8px}
+.top{background:var(--ball);color:#1a140f}
+.top p{margin:0 0 18px;max-width:60ch}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:999px;background:#1a140f;color:#fff;font-weight:600;cursor:pointer}
+.btn:focus-within,.seg label:focus-within,button:focus-visible,input[type=range]:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.top .btn:focus-within,.top .seg label:focus-within{outline-color:#fff}
+.btn.off{opacity:.55;cursor:wait}
+.sr{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.seg{display:flex;border:2px solid #1a140f;border-radius:999px;overflow:hidden}
+.seg label{min-height:44px;padding:0 16px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+.seg label:has(input:checked){background:#1a140f;color:#fff}
+.stage{position:relative;background:var(--court);border-radius:14px;overflow:hidden;aspect-ratio:var(--ar,.8);width:min(100%,calc(68vh * var(--ar,.8)));margin:0 auto}
+.stage>*{position:absolute;inset:0;width:100%;height:100%}
+.stage video,.stage canvas{object-fit:contain}
+#status{min-height:1.6em;color:var(--mute);text-align:center;margin:12px 0 6px}
+progress{display:block;width:min(100%,420px);height:6px;margin:0 auto;accent-color:var(--ball)}
+input[type=range]{width:100%;height:44px;accent-color:var(--ball)}
+.keys{display:flex;flex-wrap:wrap;gap:8px}
+.keys button,.row button{min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--ink);background:none;color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
+.keys button{flex:1 1 auto}
+.head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px}
+.score{font-size:clamp(48px,10vw,72px);color:var(--ball)}
+#top{padding-left:1.3em;margin:0}#top li{margin:0 0 10px;max-width:68ch}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:16px 0;border-top:1px solid var(--line)}
+.row .val{font-size:26px;white-space:nowrap}
+.row small{color:var(--mute);font-size:14px;white-space:nowrap}
+.row p{grid-column:1/-1;margin:6px 0 8px;max-width:68ch}
+.row button{grid-column:1/-1;justify-self:start;border-width:1px}
+.chip{align-self:start;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;border:1.5px solid var(--ink)}
+.fix .chip{background:var(--ball);border-color:var(--ball);color:#1a140f}
+.na .chip{border-style:dashed;color:var(--mute);border-color:var(--mute)}
+.note{color:var(--mute);font-size:14px;max-width:68ch}
+details{margin-top:32px;border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details li{margin-bottom:6px}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <h1>Shot Form Lab</h1>
+  <p>Film one jump shot side-on or from 45° in front, whole body in frame. You get your angles, how they compare with typical pro ranges, and what to fix first.</p>
+  <div class="controls">
+    <label class="btn off" id="pickBtn"><input class="sr" type="file" id="file" accept="video/*" disabled>Record or choose a video</label>
+    <div class="seg" role="radiogroup" aria-label="Shooting hand">
+      <label><input class="sr" type="radio" name="hand" value="right" checked>Right hand</label>
+      <label><input class="sr" type="radio" name="hand" value="left">Left hand</label>
+    </div>
+  </div>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <div class="stage" id="stage">
+    <svg id="empty" viewBox="0 0 300 375" role="img" aria-label="Sketch of a shooter at the set point, marking the elbow and knee angles the app measures">
+      <defs><radialGradient id="glow" cx=".5" cy=".3" r=".75"><stop offset="0" stop-color="#3b2a1e"/><stop offset="1" stop-color="#1b1511"/></radialGradient></defs>
+      <rect width="300" height="375" fill="url(#glow)"/>
+      <path d="M0 336H300" stroke="#e8590c" stroke-opacity=".45" stroke-width="2"/>
+      <path d="M262 30v70" stroke="#c9bfb4" stroke-width="5"/>
+      <path d="M226 92h34" stroke="#e8590c" stroke-width="4" stroke-linecap="round"/>
+      <path d="M230 94l5 20m8-20v20m8-20l-4 20" stroke="#c9bfb4" stroke-width="1.5" opacity=".7"/>
+      <path d="M190 22Q214-6 240 86" stroke="#fff" stroke-dasharray="3 6" fill="none" opacity=".45"/>
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M140 200L160 262L134 322" stroke="#8d8278" stroke-width="9"/>
+        <path d="M146 112L166 140L176 52" stroke="#8d8278" stroke-width="8"/>
+        <path d="M146 110L140 200" stroke="#f3ede6" stroke-width="13"/>
+        <path d="M140 200L172 262L146 324L170 327" stroke="#f3ede6" stroke-width="10"/>
+        <path d="M146 110L190 112L190 56" stroke="#e8590c" stroke-width="9"/>
+        <path d="M176 112A14 14 0 0 1 190 98M164.7 247.8A16 16 0 0 0 165.8 276.8" stroke="#fff" stroke-width="2"/>
+      </g>
+      <circle cx="150" cy="80" r="17" fill="#f3ede6"/>
+      <circle cx="186" cy="38" r="16" fill="#e8590c"/>
+      <path d="M170 38h32M186 22v32" stroke="#1b1511" stroke-width="1.5"/>
+      <g fill="#f3ede6" font-family="Inter,sans-serif" font-size="12">
+        <text x="200" y="128">Elbow ≈ 90°</text>
+        <text x="184" y="266">Knee bend</text>
+        <text x="166" y="48" text-anchor="end">Guide hand</text>
+        <text x="204" y="14">Release + snap</text>
+      </g>
+    </svg>
+    <video id="vid" playsinline muted preload="auto"></video>
+    <canvas id="cv" aria-hidden="true"></canvas>
+  </div>
+  <p id="status" role="status">Loading…</p>
+  <progress id="prog" max="1" value="0"></progress>
+
+  <div id="nav" hidden>
+    <input type="range" id="scrub" min="0" max="1" value="0" aria-label="Scrub through the shot frame by frame">
+    <div class="keys">
+      <button data-k="dip">Dip</button><button data-k="set">Set point</button><button data-k="release">Release</button><button data-k="snap">Follow-through</button>
+    </div>
+  </div>
+
+  <section id="report" hidden>
+    <div class="head"><span class="num score" id="score"></span><span>measurements on target</span></div>
+    <h2>Fix these first</h2>
+    <ol id="top"></ol>
+    <h2>Every measurement</h2>
+    <div id="rows"></div>
+    <p class="note">Pro ranges are typical values from shooting coaching and biomechanics studies, not measurements of any one player. To compare with a specific player, run a side-on clip of their shot through here and read their numbers. Hand and wrist points from a phone video are approximate; trust trends over several shots more than any single number.</p>
+  </section>
+
+  <details>
+    <summary>How to film for the best read</summary>
+    <ul>
+      <li>Phone still and level (tripod, or propped on a bag), 3–5 m away, at about waist height.</li>
+      <li>Side-on to you, or 45° in front of your shooting hand. Feet to ball must stay in frame.</li>
+      <li>One shot per clip. Start just before the catch or dip and keep filming 1 s after the release.</li>
+      <li>Use normal Video, not Slo-mo: slow motion stretches the timing numbers. Good light helps the tracker.</li>
+    </ul>
+  </details>
+</div></main>
+
+<script type="module">
+import { PoseLandmarker, DrawingUtils } from './vendor/vision_bundle.mjs';
+import { analyze } from './analyze.js';
+{
+  const $ = id => document.getElementById(id);
+  const vid = $('vid'), cv = $('cv'), ctx = cv.getContext('2d'), file = $('file'), scrub = $('scrub'), prog = $('prog');
+  const STEP = 1 / 30, MAX_S = 15, MB = 1048576;
+  const ARM = { right: [[12, 14], [14, 16], [16, 20]], left: [[11, 13], [13, 15], [15, 19]] };
+  let pose, frames = [], res = null, clock = 0, hand = 'right', busy = true;
+
+  const say = (msg, p) => { $('status').textContent = msg; prog.hidden = p == null; if (p != null) prog.value = p; };
+  const lock = on => { busy = on; file.disabled = on; $('pickBtn').classList.toggle('off', on); };
+  try { const h = localStorage.getItem('hand'); if (h === 'left' || h === 'right') hand = h; } catch {}
+  document.querySelector(`input[name=hand][value=${hand}]`).checked = true;
+
+  async function load() {
+    const r = await fetch('vendor/pose_landmarker_full.task');
+    if (!r.ok) throw new Error(`model download failed (${r.status})`);
+    const total = +r.headers.get('content-length') || 9.4 * MB, parts = [], rd = r.body.getReader();
+    for (let got = 0; ;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      parts.push(value); got += value.length;
+      say(`Downloading the pose model, ${(got / MB).toFixed(1)} of ${(total / MB).toFixed(1)} MB`, got / total);
+    }
+    const buf = new Uint8Array(await new Blob(parts).arrayBuffer());
+    say('Starting the pose engine (14 MB)…');
+    const fileset = { wasmLoaderPath: 'vendor/vision_wasm_internal.js', wasmBinaryPath: 'vendor/vision_wasm_internal.wasm' };
+    const make = delegate => PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetBuffer: buf, delegate }, runningMode: 'VIDEO', numPoses: 1 });
+    pose = await make('GPU').catch(() => make('CPU'));
+  }
+
+  const seek = t => new Promise(ok => { vid.onseeked = ok; vid.currentTime = t; setTimeout(ok, 2000); });
+  const opened = () => new Promise((ok, bad) => {
+    const fail = () => bad(new Error("Couldn't open that video. Try a .mov or .mp4 from your camera."));
+    if (vid.error) return fail();
+    if (vid.readyState >= 2) return ok();
+    vid.addEventListener('loadeddata', ok, { once: true });
+    vid.addEventListener('error', fail, { once: true });
+    setTimeout(fail, 10000);
+  });
+
+  function draw(i) {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    const f = frames[i];
+    if (!f?.lm) return;
+    const du = new DrawingUtils(ctx), s = cv.width / 300;
+    du.drawConnectors(f.lm, PoseLandmarker.POSE_CONNECTIONS, { color: 'rgba(255,255,255,.8)', lineWidth: 1.5 * s });
+    du.drawConnectors(f.lm, ARM[hand].map(([start, end]) => ({ start, end })), { color: '#e8590c', lineWidth: 3.5 * s });
+    du.drawLandmarks(f.lm, { color: '#e8590c', radius: 1.2 * s, lineWidth: 0 });
+    if (!res?.elbow) return;
+    ctx.font = `600 ${11 * s}px Oswald, sans-serif`; ctx.lineWidth = 3 * s; ctx.strokeStyle = '#000'; ctx.fillStyle = '#fff';
+    const [el, kn] = hand === 'right' ? [14, 26] : [13, 25];
+    for (const [j, v] of [[el, res.elbow[i]], [kn, res.knee[i]]]) {
+      if (isNaN(v)) continue;
+      const x = f.lm[j].x * cv.width + 8 * s, y = f.lm[j].y * cv.height, txt = `${Math.round(v)}°`;
+      ctx.strokeText(txt, x, y); ctx.fillText(txt, x, y);
+    }
+  }
+
+  async function go(i) {
+    if (!frames[i] || busy) return;
+    scrub.value = i;
+    await seek(frames[i].t);
+    if (+scrub.value === i) draw(i);
+  }
+
+  function show(r) {
+    res = r;
+    if (r.error) { say(r.error); $('report').hidden = $('nav').hidden = true; return; }
+    const bad = r.metrics.filter(m => m.ok === false), rated = r.metrics.filter(m => m.ok !== null);
+    $('score').textContent = `${rated.length - bad.length}/${rated.length}`;
+    $('top').innerHTML = (bad.length
+      ? [...bad].sort((a, b) => a.p - b.p).slice(0, 3).map(m => `<li><b>${m.name}.</b> ${m.tip}</li>`)
+      : ['<li>Nothing major stands out. Film five more shots and check you repeat this every time.</li>']).join('');
+    $('rows').innerHTML = r.metrics.map(m => `<div class="row ${m.ok === false ? 'fix' : m.ok ? 'ok' : 'na'}">
+      <div><b>${m.name}</b><div><span class="num val">${m.shown}</span> <small>pro range ${m.target}</small></div></div>
+      <span class="chip">${m.ok === false ? 'Work on this' : m.ok ? 'On target' : 'Not measured'}</span>
+      <p>${m.tip}</p>${m.frame >= 0 ? `<button data-f="${m.frame}">Show this moment</button>` : ''}</div>`).join('');
+    scrub.max = frames.length - 1;
+    $('report').hidden = $('nav').hidden = false;
+    say('Done. Scrub through the shot or jump to a key moment.');
+  }
+
+  file.onchange = async () => {
+    const f = file.files[0];
+    file.value = '';
+    if (!f || !pose || busy) return;
+    lock(true); res = null;
+    $('report').hidden = $('nav').hidden = true;
+    try {
+      URL.revokeObjectURL(vid.src);
+      vid.src = URL.createObjectURL(f);
+      await vid.play().catch(() => {}); // iOS only decodes frames after play()
+      vid.pause();
+      await opened();
+      $('empty').style.display = 'none';
+      $('stage').style.setProperty('--ar', vid.videoWidth / vid.videoHeight);
+      cv.width = vid.videoWidth; cv.height = vid.videoHeight;
+      const end = Math.min(vid.duration, MAX_S);
+      frames = [];
+      say(vid.duration > MAX_S ? `Long clip: reading the first ${MAX_S} s. Trim to one shot for best results.` : 'Tracking your body…', 0);
+      for (let t = 0; t < end; t += STEP) {
+        await seek(t);
+        const p = pose.detectForVideo(vid, (clock += STEP * 1000)); // timestamps must keep rising across videos
+        frames.push(p.landmarks[0] ? { t, lm: p.landmarks[0], w: p.worldLandmarks[0] } : { t });
+        draw(frames.length - 1);
+        prog.value = t / end;
+      }
+      lock(false);
+      show(analyze(frames, hand, STEP));
+      if (res && !res.error) go(res.release);
+    } catch (e) {
+      lock(false);
+      say(e.message || 'Something went wrong reading that video.');
+    }
+  };
+
+  for (const r of document.querySelectorAll('input[name=hand]')) r.onchange = () => {
+    hand = r.value;
+    try { localStorage.setItem('hand', hand); } catch {}
+    if (frames.length && !busy) { show(analyze(frames, hand, STEP)); go(+scrub.value); }
+  };
+  scrub.oninput = () => go(+scrub.value);
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-k],[data-f]');
+    if (!b || !res || res.error) return;
+    go(b.dataset.k ? res[b.dataset.k] : +b.dataset.f);
+    $('stage').scrollIntoView({ block: 'nearest' });
+  });
+
+  load().then(() => { lock(false); say('Ready. Record or choose a video of one shot.'); },
+    e => say(`Couldn't load the pose model: ${e.message}. Reload to try again.`));
+}
+</script>
+</body>
+</html>
