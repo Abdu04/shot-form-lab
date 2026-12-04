@@ -181,7 +181,7 @@ export function analyze(frames, hand = 'right', dt = 1 / 30) {
         low: "One-hand form shots from 1 m with the ball set above your forehead, where you can still just see it, never behind your head. 10 makes. Cue: 'see the ball, see the rim.'" },
       good: 'Nice L-shape at the set point.' },
     { name: 'Elbow alignment', impact: 3, frame: set, v: fl, lo: -20, hi: 20, u: 5, plane: 'front', part: 'shooting arm',
-      shown: `${r0(Math.abs(fl))}° ${fl > 0 ? 'out' : 'in'}`, target: 'within 20°', conf: conf(set, S.sh, S.el, S.wr, G.sh),
+      show: v => `${r0(Math.abs(v))}° ${v > 0 ? 'out' : 'in'}`, target: 'within 20°', conf: conf(set, S.sh, S.el, S.wr, G.sh),
       high: 'Your elbow flares out. Keep it under the ball, pointing at the rim: wrist over elbow over foot.',
       low: 'Your wrist sits outside your elbow, so the ball drifts sideways. Stack the wrist straight over the elbow.',
       why: "Most left and right misses start here. If the elbow isn't under the ball, it leaves at an angle and your hand has to steer it back.",
@@ -201,13 +201,13 @@ export function analyze(frames, hand = 'right', dt = 1 / 30) {
       good: 'High release point.' },
     // the hand is a short segment with rough landmarks, so its base margin is double
     { name: 'Wrist snap', impact: 2, frame: snap, v: 180 - wrist[snap], lo: 40, hi: 180, u: 10, plane: 'sag', part: 'shooting hand',
-      shown: `${r0(180 - wrist[snap])}° of flex`, target: '40° or more', conf: conf(snap, S.el, S.wr, S.idx),
+      show: v => `${r0(v)}° of flex`, target: '40° or more', conf: conf(snap, S.el, S.wr, S.idx),
       low: "Not much wrist snap. Flick through so your fingers point down at the rim at the finish (the 'gooseneck').",
       why: 'The snap puts backspin on the ball, which keeps it flying straight and gives you soft bounces on the rim.',
       drill: "Lying-down flicks: lie on your back and shoot the ball straight up 1–2 m using mostly your wrist, catching it each time. 20 reps. Cue: 'fingers into the rim.'",
       good: 'Good snap. Fingers finish down.' },
     { name: 'Follow-through hold', impact: 1, frame: hold, v: held, lo: 0.3, hi: Infinity, u: 0.07, plane: null, part: 'shooting arm',
-      shown: `${held.toFixed(2)} s`, target: '0.3 s or more',
+      show: v => `${v.toFixed(2)} s`, target: '0.3 s or more',
       conf: cut && held < 0.3 ? 0 : conf(hold, S.sh, S.el, S.wr),
       nograde: cut && held < 0.3 ? 'Not graded: the clip ended (or lost your arm) during the follow-through. Keep filming 1 s after the release.' : '',
       low: 'You drop your arm fast. Hold the follow-through until the ball reaches the rim.',
@@ -215,14 +215,14 @@ export function analyze(frames, hand = 'right', dt = 1 / 30) {
       drill: "Hold till it lands: on every practice shot, keep your arm up until the ball hits the floor. Cue: 'hold the pose.'",
       good: 'You hold the finish.' },
     { name: 'Guide hand', impact: 3, frame: gTop, v: guide[gTop] - guide[set], lo: -Infinity, hi: 30, u: 8, plane: 'sag', part: 'guide arm',
-      shown: `${r0(guide[gTop] - guide[set])}° change`, target: 'under 30°',
+      show: v => `${r0(v)}° change`, target: 'under 30°',
       conf: Math.min(conf(set, G.sh, G.el, G.wr), conf(gTop, G.sh, G.el, G.wr)),
       high: 'Your guide hand straightens through the shot, which usually means it pushes or thumbs the ball. Let it only steady the ball from the side, then come off with fingers up.',
       why: 'Any push from the guide hand sends the ball sideways and adds side spin, so it kicks off the rim the wrong way.',
       drill: "Guide-hand-off shots: 10 from 2 m. Set the ball with both hands, then let the guide hand come off as you shoot, fingers up, and keep it still. Cue: 'side of the ball, not behind it.'",
       good: 'Guide hand stays quiet.' },
     { name: 'Release timing', impact: 2, frame: apex, v: jump >= 0.03 ? late : NaN, lo: -Infinity, hi: 0.05, u: 0.05, plane: null, part: 'feet',
-      shown: late > 0 ? `${late.toFixed(2)} s after peak` : `${(-late).toFixed(2)} s before peak`, target: 'at or before the top',
+      show: v => (v > 0 ? `${v.toFixed(2)} s after peak` : `${(-v).toFixed(2)} s before peak`), target: 'at or before the top',
       conf: Math.min(either(dip, [27], [28]), either(apex, [27], [28])),
       high: 'You release on the way down. Start the shot earlier so the ball leaves at or just before the top of your jump.',
       why: 'Releasing on the way down wastes your jump, so your arms must make up the power and the shot comes out flat or short.',
@@ -239,7 +239,8 @@ export function analyze(frames, hand = 'right', dt = 1 / 30) {
     const d = m.plane ? depth[m.plane] : 0, unit = m.plane === null ? ' s' : '°';
     const fmt = x => (unit === ' s' ? x.toFixed(2) : r0(x)) + unit;
     const margin = m.u + DEPTH_ERR * d;
-    const r = { ...m, conf: Math.round(100 * (d > DEPTH_MAX ? 0 : m.conf)) / 100, shown: m.shown ?? `${r0(m.v)}°`,
+    const show = m.show ?? (x => `${r0(x)}°`);
+    const r = { ...m, conf: Math.round(100 * (d > DEPTH_MAX ? 0 : m.conf)) / 100, show, fmt, shown: show(m.v),
       target: m.target ?? `${m.lo}–${m.hi}°`, margin: `±${fmt(margin)}` };
     if (isNaN(m.v)) return { ...r, ok: null, status: 'na', shown: '—', tip: m.na || `Couldn't see your ${m.part} clearly. Keep your whole body in frame.` };
     if (d > DEPTH_MAX) return { ...r, ok: null, status: 'skip', tip: m.plane === 'front'
@@ -271,4 +272,15 @@ export function analyze(frames, hand = 'right', dt = 1 / 30) {
   }
   focus.sort((a, b) => b.load - a.load);
   return { dip, set, release, apex, snap, elbow, knee, metrics, focus, warnings, view: r0(view) };
+}
+
+// Shot history. shots = [{ at, v: { [metric name]: graded value } }], oldest first; metrics = this shot's, for ranges and order.
+// Returns per metric the graded readings as [shot index, value], their mean, spread (sample SD) and how many hit the range.
+export function trends(shots, metrics) {
+  return metrics.map(m => {
+    const pts = shots.map((s, i) => [i, s.v[m.name]]).filter(([, v]) => Number.isFinite(v)), n = pts.length;
+    const mean = pts.reduce((a, [, v]) => a + v, 0) / n;
+    const sd = n > 1 ? Math.sqrt(pts.reduce((a, [, v]) => a + (v - mean) ** 2, 0) / (n - 1)) : NaN;
+    return { m, pts, n, mean, sd, hits: pts.filter(([, v]) => v >= m.lo && v <= m.hi).length };
+  }).filter(t => t.n);
 }

@@ -1,7 +1,7 @@
 // Self-check: node analyze.test.mjs. A synthetic right-handed jump shot, filmed from `yaw` degrees
 // (0 = side-on, 45 = front-diagonal), with optional jitter, dropped frames and a hidden guide arm.
 import assert from 'node:assert/strict';
-import { analyze, angle, sg } from './analyze.js';
+import { analyze, angle, sg, trends } from './analyze.js';
 
 const dt = 1 / 30;
 const P = (x, y, z = 0) => ({ x, y, z });
@@ -141,4 +141,13 @@ assert.match(analyze(shot({ mirror: true, yaw: 135 }), 'right', dt).error, /swit
 // right-hander filmed from the guide-hand side gets told to move the camera
 assert.ok(analyze(shot({ yaw: 135 }), 'right', dt).warnings.some(w => /guide-hand side/.test(w)));
 
-console.log('ok: smoother, phases, grading, root-cause ranking, noise/dropouts, camera angle and occlusion all behave');
+// shot history: mean, spread and hits per metric; a shot where a metric wasn't graded leaves a gap, not a zero
+const hist = trends([{ v: { 'Knee bend at the dip': 120, 'Guide hand': 40 } }, { v: { 'Knee bend at the dip': 140 } }, { v: { 'Knee bend at the dip': 130 } }],
+  good.metrics);
+assert.deepEqual(hist.map(t => t.m.name), ['Knee bend at the dip', 'Guide hand']);
+assert.deepEqual([hist[0].n, hist[0].mean, hist[0].sd, hist[0].hits], [3, 130, 10, 2]);
+assert.deepEqual(hist[1].pts, [[0, 40]]);
+assert.ok(isNaN(hist[1].sd) && hist[1].hits === 0);
+assert.equal(get(good, 'Follow-through hold').fmt(0.4), '0.40 s');
+
+console.log('ok: smoother, phases, grading, root-cause ranking, shot history, noise/dropouts, camera angle and occlusion all behave');

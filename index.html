@@ -37,7 +37,7 @@ h1{font:clamp(42px,9vw,70px)/1 var(--marker);margin:0;animation:write .9s .45s c
 .mag.red{color:#fff;font-size:17px;background:radial-gradient(130% 160% at 30% 15%,#ff7b70,#d62828 50%,#961717)}
 .mag.off{opacity:.55;cursor:wait}
 .seg{display:flex;gap:8px}
-.seg label:has(input:checked){color:#fff;background:radial-gradient(130% 160% at 30% 15%,#62676f,#1d1f22 55%,#000)}
+.mag:has(input:checked),.keys .on{color:#fff;background:radial-gradient(130% 160% at 30% 15%,#62676f,#1d1f22 55%,#000)}
 .sr{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .mag:focus-visible,.mag:focus-within,input[type=range]:focus-visible,summary:focus-visible,.row button:focus-visible{outline:3px dashed var(--blue);outline-offset:3px}
 main{margin-top:30px}
@@ -57,6 +57,18 @@ input[type=range]::-moz-range-track{height:5px;border-radius:3px;background:var(
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-12.5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a7f,#d62828 55%,#8f1717);box-shadow:0 3px 6px rgba(0,0,0,.35)}
 input[type=range]::-moz-range-thumb{width:30px;height:30px;border:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a7f,#d62828 55%,#8f1717);box-shadow:0 3px 6px rgba(0,0,0,.35)}
 .keys{display:flex;flex-wrap:wrap;gap:10px}.keys .mag{flex:1 1 auto}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+.step{display:flex;align-items:center;gap:10px;flex:1 1 240px}
+.step .mag{width:48px;padding:0;font-size:26px}
+#at{flex:1;text-align:center;font:18px/1.2 var(--hand)}
+.tog{display:flex;gap:10px;align-items:center}
+.tog .mag{min-height:44px;padding:0 16px;font-size:15px;color:var(--grey)}
+.tog .mag:has(input:checked){color:var(--blue);background:radial-gradient(130% 160% at 30% 15%,#fff,#eceef0 55%,#c8cdd3)}
+.tog .mag:has(input:checked)::before{content:"✓\00a0"}
+.trend{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;padding:10px 0;border-top:1px solid var(--line)}
+.trend small{display:block;color:var(--grey);font-size:14px}
+.spark{width:120px;height:40px;overflow:visible}
+#histNote{margin-top:0}#clear{margin-top:12px}
 .head{display:flex;align-items:center;flex-wrap:wrap;gap:8px 22px;margin-top:30px}
 .score{position:relative;font:clamp(52px,11vw,76px)/1 var(--marker);padding:10px 24px}
 .score::after{content:"";position:absolute;inset:0 -4px;border:3px solid var(--red);border-radius:52% 46% 50% 44%/56% 48% 52% 46%;transform:rotate(-5deg);animation:pop .4s .3s both}
@@ -147,6 +159,10 @@ details ul{padding-left:1.1em;margin:6px 0}details li{margin-bottom:6px}
 
     <div id="nav" hidden>
       <input type="range" id="scrub" min="0" max="1" value="0" aria-label="Scrub through the shot frame by frame">
+      <div class="bar">
+        <div class="step"><button class="mag" data-step="-1" aria-label="Previous frame">‹</button><span id="at"></span><button class="mag" data-step="1" aria-label="Next frame">›</button></div>
+        <div class="tog"><label class="mag"><input class="sr" type="checkbox" id="skel" checked>Skeleton</label><label class="mag"><input class="sr" type="checkbox" id="angles" checked>Angles</label></div>
+      </div>
       <div class="keys">
         <button class="mag" data-k="dip">Dip</button><button class="mag" data-k="set">Set point</button><button class="mag" data-k="release">Release</button><button class="mag" data-k="snap">Follow-through</button>
       </div>
@@ -157,6 +173,10 @@ details ul{padding-left:1.1em;margin:6px 0}details li{margin-bottom:6px}
       <p class="warn" id="warn" hidden></p>
       <h2>Fix these first</h2>
       <ol id="top"></ol>
+      <h2>Across your shots</h2>
+      <p class="note" id="histNote"></p>
+      <div id="trend"></div>
+      <button class="mag" id="clear" hidden>Clear saved shots</button>
       <h2>Every measurement</h2>
       <div id="rows"></div>
       <p class="note">Pro ranges are typical values from shooting coaching and biomechanics studies, not measurements of any one player. To compare with a specific player, run a side-on clip of their shot through here and read their numbers. Hand and wrist points from a phone video are approximate; trust trends over several shots more than any single number.</p>
@@ -177,7 +197,7 @@ details ul{padding-left:1.1em;margin:6px 0}details li{margin-bottom:6px}
 
 <script type="module">
 import { PoseLandmarker, DrawingUtils } from './vendor/vision_bundle.mjs';
-import { analyze } from './analyze.js';
+import { analyze, trends } from './analyze.js';
 {
   const $ = id => document.getElementById(id);
   const vid = $('vid'), cv = $('cv'), ctx = cv.getContext('2d'), file = $('file'), scrub = $('scrub'), prog = $('prog');
@@ -185,7 +205,7 @@ import { analyze } from './analyze.js';
   const ARM = { right: [[12, 14], [14, 16], [16, 20]], left: [[11, 13], [13, 15], [15, 19]] };
   const MARK = { ok: 'M5 17l7 8L28 6', fix: 'M17 4c8 0 12 6 11 12s-6 12-13 11S3 21 4 14 11 3 20 5', na: 'M7 16h18', skip: 'M7 16h18', close: 'M5 18c4-6 8-6 11-1s7 5 11-1' };
   const CHIP = { ok: 'On target', fix: 'Work on this', close: 'Borderline', skip: 'Not graded', na: 'Not measured' };
-  let pose, frames = [], res = null, clock = 0, hand = 'right', busy = true;
+  let pose, frames = [], res = null, clock = 0, hand = 'right', busy = true, clipAt = 0;
 
   const say = (msg, p) => { $('status').textContent = msg; prog.hidden = p == null; if (p != null) prog.value = p; };
   const lock = on => { busy = on; file.disabled = on; $('pickBtn').classList.toggle('off', on); };
@@ -224,10 +244,12 @@ import { analyze } from './analyze.js';
     const f = frames[i];
     if (!f?.lm) return;
     const du = new DrawingUtils(ctx), s = cv.width / 300;
-    du.drawConnectors(f.lm, PoseLandmarker.POSE_CONNECTIONS, { color: 'rgba(255,255,255,.8)', lineWidth: 1.5 * s });
-    du.drawConnectors(f.lm, ARM[hand].map(([start, end]) => ({ start, end })), { color: '#ff4b3e', lineWidth: 3.5 * s });
-    du.drawLandmarks(f.lm, { color: '#ff4b3e', radius: 1.2 * s, lineWidth: 0 });
-    if (!res?.elbow) return;
+    if ($('skel').checked) {
+      du.drawConnectors(f.lm, PoseLandmarker.POSE_CONNECTIONS, { color: 'rgba(255,255,255,.8)', lineWidth: 1.5 * s });
+      du.drawConnectors(f.lm, ARM[hand].map(([start, end]) => ({ start, end })), { color: '#ff4b3e', lineWidth: 3.5 * s });
+      du.drawLandmarks(f.lm, { color: '#ff4b3e', radius: 1.2 * s, lineWidth: 0 });
+    }
+    if (!$('angles').checked || !res?.elbow) return;
     ctx.font = `700 ${13 * s}px Kalam, sans-serif`; ctx.lineWidth = 3 * s; ctx.strokeStyle = '#000'; ctx.fillStyle = '#fff';
     const [el, kn] = hand === 'right' ? [14, 26] : [13, 25];
     for (const [j, v] of [[el, res.elbow[i]], [kn, res.knee[i]]]) {
@@ -240,8 +262,45 @@ import { analyze } from './analyze.js';
   async function go(i) {
     if (!frames[i] || busy) return;
     scrub.value = i;
+    for (const b of document.querySelectorAll('[data-k]')) b.classList.toggle('on', res?.[b.dataset.k] === i);
+    const key = document.querySelector('.keys .on');
+    $('at').textContent = `${i + 1}/${frames.length} · ${frames[i].t.toFixed(2)} s${key ? ` · ${key.textContent}` : ''}`;
     await seek(frames[i].t);
     if (+scrub.value === i) draw(i);
+  }
+
+  const step = d => go(Math.min(frames.length - 1, Math.max(0, +scrub.value + d)));
+
+  const loadShots = () => {
+    try { const s = JSON.parse(localStorage.getItem('shots')); return Array.isArray(s) ? s.filter(x => x?.v && typeof x.v === 'object') : []; } catch { return []; }
+  };
+  // one entry per clip (switching hands re-grades the same clip); the last 50 are kept so storage stays small
+  function keep(r) {
+    const v = Object.fromEntries(r.metrics.filter(m => ['ok', 'fix', 'close'].includes(m.status)).map(m => [m.name, Math.round(m.v * 100) / 100]));
+    try { localStorage.setItem('shots', JSON.stringify(loadShots().filter(s => s.at !== clipAt).concat({ at: clipAt, v }).slice(-50))); } catch {}
+  }
+  // one small line per metric: grey line, pro range shaded, latest shot blue (in range) or red (out)
+  function spark(t, total) {
+    const { m, pts } = t, vs = pts.map(p => p[1]);
+    const near = Math.min(m.hi, Math.max(m.lo, t.mean)); // nearest point of the range, so a miss shows how far off it is
+    const pad = Math.max((Math.max(...vs, near) - Math.min(...vs, near)) * 0.15, m.plane === null ? 0.05 : 5);
+    const y0 = Math.min(...vs, near) - pad, y1 = Math.max(...vs, near) + pad;
+    const X = i => (total > 1 ? 6 + (i / (total - 1)) * 108 : 60), Y = v => 36 - ((v - y0) / (y1 - y0)) * 32;
+    const top = Y(Math.min(m.hi, y1)), bottom = Y(Math.max(m.lo, y0));
+    return `<svg class="spark" viewBox="0 0 120 40" role="img" aria-label="${m.name}, oldest to newest: ${vs.map(m.show).join(', ')}">
+      <rect x="0" y="${top}" width="120" height="${Math.max(0, bottom - top)}" fill="rgba(31,79,209,.12)"/>
+      <polyline points="${pts.map(([i, v]) => `${X(i)},${Y(v)}`).join(' ')}" fill="none" stroke="#9aa3ad" stroke-width="2" stroke-linejoin="round"/>
+      ${pts.map(([i, v], k) => `<circle cx="${X(i)}" cy="${Y(v)}" r="4" stroke="#fff" stroke-width="1.5" fill="${
+        k < pts.length - 1 ? '#9aa3ad' : v >= m.lo && v <= m.hi ? '#1f4fd1' : '#d62828'}"><title>Shot ${i + 1}: ${m.show(v)}</title></circle>`).join('')}</svg>`;
+  }
+  function history(r) {
+    const shots = loadShots(), many = shots.length > 1;
+    $('histNote').textContent = many
+      ? `${shots.length} shots saved on this device. Each new clip adds one; clear them to start a new session.`
+      : 'Analyze a few more shots to see your averages, spread and trends here. Shots are saved on this device only.';
+    $('trend').innerHTML = many ? trends(shots, r.metrics).map(t => `<div class="trend"><div><b>${t.m.name}</b><small>average ${t.m.show(t.mean)}${
+      t.n > 1 ? ` · spread ±${t.m.fmt(t.sd)}` : ''} · ${t.hits} of ${t.n} in the pro range</small></div>${spark(t, shots.length)}</div>`).join('') : '';
+    $('clear').hidden = !shots.length;
   }
 
   function show(r) {
@@ -270,6 +329,7 @@ import { analyze } from './analyze.js';
       <span class="chip"><svg class="mk" viewBox="0 0 32 32" aria-hidden="true"><path pathLength="1" d="${MARK[st]}"/></svg>${CHIP[st]}</span>
       <p>${m.tip}</p>${m.frame >= 0 ? `<button data-f="${m.frame}">Show this moment</button>` : ''}</div>`;
     }).join('');
+    keep(r); history(r);
     scrub.max = frames.length - 1;
     $('report').hidden = $('nav').hidden = false;
     say('Done. Scrub through the shot or jump to a key moment.');
@@ -302,6 +362,7 @@ import { analyze } from './analyze.js';
         prog.value = t / end;
       }
       lock(false);
+      clipAt = Date.now();
       show(analyze(frames, hand, STEP));
       if (res && !res.error) go(res.release);
     } catch (e) {
@@ -317,11 +378,25 @@ import { analyze } from './analyze.js';
   };
   scrub.oninput = () => go(+scrub.value);
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-k],[data-f]');
+    const b = e.target.closest('[data-k],[data-f],[data-step]');
     if (!b || !res || res.error) return;
+    if (b.dataset.step) return step(+b.dataset.step);
     go(b.dataset.k ? res[b.dataset.k] : +b.dataset.f);
     $('stage').scrollIntoView({ block: 'nearest' });
   });
+
+  // arrow keys step frames anywhere except form fields (the slider and hand buttons use them already)
+  document.addEventListener('keydown', e => {
+    if (!res || res.error || e.target.matches?.('input, textarea') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault();
+    step(e.key === 'ArrowLeft' ? -1 : 1);
+  });
+  for (const t of [$('skel'), $('angles')]) t.onchange = () => { if (frames.length && !busy) draw(+scrub.value); };
+  $('clear').onclick = () => {
+    if (!confirm("Delete all saved shots on this device? This can't be undone.")) return;
+    try { localStorage.removeItem('shots'); } catch {}
+    if (res && !res.error) history(res);
+  };
 
   load().then(() => { lock(false); say('Ready. Record or choose a video of one shot.'); },
     e => say(`Couldn't load the pose model: ${e.message}. Reload to try again.`));
