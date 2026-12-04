@@ -1,18 +1,26 @@
 // @ts-check
 // Page wiring: DOM state and events. Analysis, storage and rendering live in the modules imported below.
+// One clip at a time: choosing another while one is read cancels it, waits for it to let go of the video, then starts
+// the new one. A clip that fails is released and the page goes back to its empty state, so nothing stale lingers.
 import { analyze } from './analyze.js';
-import { loadLandmarker, openVideo, seek, readFrames, STEP, MAX_SECONDS } from './pose.js';
+import { loadLandmarker, openVideo, releaseVideo, seek, readFrames, clock, fitWithin, frameGrabber, visibleGate, isAbort, ClipError,
+  TrackingError, STEP, MAX_SECONDS, FRAME_MAX_SIDE } from './pose.js';
 import { loadShots, saveShot, clearShots, trends } from './history.js';
 import { summary } from './scoring.js';
 import { reportNotes, renderFocus, renderRows, historyNote, renderTrends, missedNote } from './report.js';
 import { drawPose } from './overlay.js';
 
 /** @typedef {'dip' | 'set' | 'release' | 'snap'} Key the phase buttons' data-k values */
+/** @typedef {Awaited<ReturnType<typeof loadLandmarker>>['landmarker']} Landmarker */
 // shortcut: DOM lookups are untyped (ids are fixed in index.html); type them if the markup starts changing often
 const $ = (/** @type {string} */ id) => /** @type {any} */ (document.getElementById(id));
-const vid = $('vid'), cv = $('cv'), ctx = cv.getContext('2d'), file = $('file'), scrub = $('scrub'), prog = $('prog');
+const vid = $('vid'), cv = $('cv'), file = $('file'), scrub = $('scrub'), prog = $('prog');
+/** @type {CanvasRenderingContext2D | null} null if the browser is out of canvas memory: no overlay, analysis still runs */
+const ctx = cv.getContext('2d');
 const MB = 1048576;
-/** @type {Awaited<ReturnType<typeof loadLandmarker>>['landmarker'] | undefined} */
+// made once for the page's life and shared by every clip: the landmarker's clock, the frame canvas, the visibility listener
+const tick = clock(), grab = frameGrabber(document.createElement('canvas')), ready = visibleGate(document);
+/** @type {Landmarker | undefined} */
 let pose;
 /** @type {import('./contracts.js').Frame[]} */
 let frames = [];
@@ -20,36 +28,61 @@ let frames = [];
 let res = null;
 /** @type {import('./contracts.js').Hand} */
 let hand = 'right';
-let clock = 0, busy = true, clipAt = 0, missed = 0;
+let busy = false, clipAt = 0, missed = 0;
+/** the clip being read (aborted when another is chosen), and the chain that runs clips one after another */
+let current = new AbortController(), queue = Promise.resolve();
 
 const say = (/** @type {string} */ msg, /** @type {number | null} */ p = null) => { $('status').textContent = msg; prog.hidden = p == null; if (p != null) prog.value = p; };
-const lock = (/** @type {boolean} */ on) => { busy = on; file.disabled = on; $('pickBtn').classList.toggle('off', on); };
 try { const h = localStorage.getItem('hand'); if (h === 'left' || h === 'right') hand = h; } catch {}
 /** @type {HTMLInputElement} */ (document.querySelector(`input[name=hand][value=${hand}]`)).checked = true;
 
-const draw = (/** @type {number} */ i) => drawPose(ctx, frames[i], { hand, skeleton: $('skel').checked, angles: $('angles').checked, elbow: res?.elbow[i], knee: res?.knee[i] });
+/** @param {import('./contracts.js').Frame | undefined} f @param {number} i */
+const draw = (f, i) => ctx && drawPose(ctx, f, { hand, skeleton: $('skel').checked, angles: $('angles').checked, elbow: res?.elbow[i], knee: res?.knee[i] });
 
 /** @param {number} i */
-async function go(i) {
-  if (!frames[i] || busy) return;
-  scrub.value = i;
+function label(i) {
   /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-k]')).forEach(b => b.classList.toggle('on', res?.moments[/** @type {Key} */ (b.dataset.k)] === i));
   const key = document.querySelector('.keys .on');
   $('at').textContent = `${i + 1}/${frames.length} · ${frames[i].t.toFixed(2)} s${key ? ` · ${key.textContent}` : ''}`;
-  await seek(vid, frames[i].t);
-  if (+scrub.value === i) draw(i);
+}
+
+// Scrubbing asks for frames faster than a video can seek: one seek runs at a time, always toward the latest frame asked
+// for, so dragging the slider never piles up seeks for the decoder to work through.
+let want = -1, seeking = false;
+/** @param {number} i */
+async function go(i) {
+  if (!frames[i] || busy) return;
+  want = i; scrub.value = i; label(i);
+  if (seeking) return;
+  seeking = true;
+  try {
+    while (want >= 0 && !busy) {
+      const target = want, clip = clipAt;
+      await seek(vid, frames[target].t);
+      if (clip !== clipAt) continue; // another clip came in meanwhile: want is now its frame, or -1
+      if (want === target) { want = -1; draw(frames[target], target); }
+    }
+  } finally { seeking = false; }
 }
 
 const step = (/** @type {number} */ d) => go(Math.min(frames.length - 1, Math.max(0, +scrub.value + d)));
 
 // Chrome throws on merely reading window.localStorage when site data is blocked; history.js then reports the failed save
 const store = (() => { try { return localStorage; } catch { const no = () => { throw new Error('storage blocked'); }; return { getItem: () => null, setItem: no, removeItem: no }; } })();
-/** @param {NonNullable<typeof res>} r @param {string} [error] */
-function history(r, error = '') {
+/** @param {NonNullable<typeof res>} r @param {string} [error] @param {number} [dropped] */
+function history(r, error = '', dropped = 0) {
   const shots = loadShots(store), many = shots.length > 1;
-  $('histNote').textContent = historyNote(shots.length, error);
+  $('histNote').textContent = historyNote(shots.length, error, dropped);
   $('trend').innerHTML = many ? renderTrends(trends(shots, r.metrics), shots.length) : '';
   $('clear').hidden = !shots.length;
+}
+
+/** analyze() throws only on a bug: keep the page usable and the cause in the console. @returns {import('./contracts.js').Result} */
+function grade() {
+  try { return analyze(frames, hand, STEP); } catch (e) {
+    console.error(e);
+    return { error: 'Something went wrong analysing this clip. Try another clip, or reload the page.' };
+  }
 }
 
 /** @param {import('./contracts.js').Result} r */
@@ -63,44 +96,64 @@ function show(r) {
   $('score').textContent = `${sum.onTarget}/${sum.graded}`;
   $('top').innerHTML = renderFocus(r.focus, r.metrics);
   $('rows').innerHTML = renderRows(r.metrics);
+  // a moment that wasn't found (no dip in an upper-body close-up) has nothing to jump to
+  /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('[data-k]')).forEach(b => { b.disabled = !(r.moments[/** @type {Key} */ (b.dataset.k)] >= 0); });
   const saved = saveShot(store, clipAt, r.metrics);
-  history(r, 'error' in saved ? saved.error : '');
+  history(r, 'error' in saved ? saved.error : '', 'dropped' in saved ? saved.dropped : 0);
   scrub.max = frames.length - 1;
   $('report').hidden = $('nav').hidden = false;
   say('Done. Scrub through the shot or jump to a key moment.');
 }
 
-file.onchange = async () => {
-  const f = file.files[0];
-  file.value = '';
-  if (!f || !pose || busy) return;
-  lock(true); res = null;
+/** Forgets the clip's frames, report and overlay. The video element is released separately, by whoever ends the clip. */
+function resetClip() {
+  frames = []; res = null; missed = 0; want = -1; clipAt = 0;
   $('report').hidden = $('nav').hidden = true;
+  ctx?.clearRect(0, 0, cv.width, cv.height);
+}
+
+/** @param {File} f @param {Landmarker} landmarker @param {AbortSignal} signal */
+async function loadClip(f, landmarker, signal) {
+  if (signal.aborted) return; // another clip was chosen while this one waited its turn
+  busy = true; resetClip();
   try {
-    await openVideo(vid, f);
+    say('Opening the video…');
+    await openVideo(vid, f, { signal });
     $('empty').style.display = 'none';
     $('stage').classList.add('live');
     $('stage').style.setProperty('--ar', vid.videoWidth / vid.videoHeight);
-    cv.width = vid.videoWidth; cv.height = vid.videoHeight;
+    // the overlay only draws lines: display resolution is plenty, and a 4K canvas would hold 33 MB per clip
+    Object.assign(cv, fitWithin(vid.videoWidth, vid.videoHeight, FRAME_MAX_SIDE));
     const end = Math.min(vid.duration, MAX_SECONDS);
-    frames = [];
     say(vid.duration > MAX_SECONDS ? `Long clip: reading the first ${MAX_SECONDS} s. Trim to one shot for best results.` : 'Tracking your body…', 0);
-    const read = await readFrames(vid, pose, { clock, onFrame: (i, fr) => { frames[i] = fr; draw(i); prog.value = fr.t / end; } });
-    ({ frames, clock } = read); missed = read.missedSeeks;
-    lock(false);
-    clipAt = Date.now();
-    show(analyze(frames, hand, STEP));
+    const read = await readFrames(vid, landmarker, { tick, signal, ready, source: grab, onFrame: (i, fr) => { draw(fr, i); prog.value = fr.t / end; } });
+    frames = read.frames; missed = read.missedSeeks; busy = false; clipAt = Date.now();
+    show(grade());
     if (res) go(res.moments.release);
   } catch (e) {
-    lock(false);
-    say(e.message || 'Something went wrong reading that video.');
-  }
+    if (isAbort(e)) return; // the newer clip resets the page itself
+    if (!(e instanceof ClipError)) console.error(e);
+    releaseVideo(vid); resetClip();
+    $('empty').style.display = ''; $('stage').classList.remove('live'); $('stage').style.removeProperty('--ar');
+    // MediaPipe's graph stays broken after an error, failing every later clip: rebuild it rather than ask for a reload
+    if (e instanceof TrackingError) { try { landmarker.close(); } catch {} start(true); }
+    else say(e instanceof ClipError ? e.message : 'Something went wrong reading that video. Try again, or reload the page.');
+  } finally { busy = false; }
+}
+
+file.onchange = () => {
+  const f = file.files[0];
+  file.value = ''; // so choosing the same file again still fires
+  if (!f || !pose) return;
+  current.abort();
+  const ctrl = current = new AbortController(), landmarker = pose;
+  queue = queue.then(() => loadClip(f, landmarker, ctrl.signal)).catch(e => console.error(e));
 };
 
 /** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll('input[name=hand]')).forEach(r => r.onchange = () => {
   hand = /** @type {import('./contracts.js').Hand} */ (r.value);
   try { localStorage.setItem('hand', hand); } catch {}
-  if (frames.length && !busy) { show(analyze(frames, hand, STEP)); go(+scrub.value); }
+  if (frames.length && !busy) { show(grade()); go(+scrub.value); }
 });
 scrub.oninput = () => go(+scrub.value);
 document.addEventListener('click', e => {
@@ -117,15 +170,22 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
   step(e.key === 'ArrowLeft' ? -1 : 1);
 });
-for (const t of [$('skel'), $('angles')]) t.onchange = () => { if (frames.length && !busy) draw(+scrub.value); };
+for (const t of [$('skel'), $('angles')]) t.onchange = () => { if (frames.length && !busy) draw(frames[+scrub.value], +scrub.value); };
 $('clear').onclick = () => {
   if (!confirm("Delete all saved shots on this device? This can't be undone.")) return;
   clearShots(store);
   if (res) history(res);
 };
 
-loadLandmarker((got, total) => say(got < total ? `Downloading the pose model, ${(got / MB).toFixed(1)} of ${(total / MB).toFixed(1)} MB` : 'Starting the pose engine (14 MB)…', got < total ? got / total : null))
-  .then(({ landmarker, delegate }) => {
-    pose = landmarker; lock(false);
-    say(delegate === 'CPU' ? 'Ready. Record or choose a video of one shot. (No graphics acceleration on this device, so tracking is slower.)' : 'Ready. Record or choose a video of one shot.');
-  }, e => say(`Couldn't load the pose model: ${e.message}. Reload to try again.`));
+/** Loads the pose engine, or rebuilds it after a tracking failure (again); the picker is off until it's ready. */
+function start(again = false) {
+  pose = undefined; file.disabled = true; $('pickBtn').classList.add('off');
+  const why = again ? 'Tracking hit an error, so the pose engine is restarting. ' : '';
+  loadLandmarker((got, total) => say(why + (got < total ? `Downloading the pose model, ${(got / MB).toFixed(1)} of ${(total / MB).toFixed(1)} MB` : 'Starting the pose engine (14 MB)…'), got < total ? got / total : null))
+    .then(({ landmarker, delegate }) => {
+      pose = landmarker; file.disabled = false; $('pickBtn').classList.remove('off');
+      say(again ? 'Ready again. Choose the video to try once more.'
+        : delegate === 'CPU' ? 'Ready. Record or choose a video of one shot. (No graphics acceleration on this device, so tracking is slower.)' : 'Ready. Record or choose a video of one shot.');
+    }, e => say(`Couldn't load the pose model: ${e.message}. Reload to try again.`));
+}
+start();

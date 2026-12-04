@@ -1,6 +1,6 @@
 // @ts-check
 // Data contracts between the modules, as JSDoc types (checked by `tsc --noEmit`, no build step).
-// Pipeline: pose.js → Frame[] → kinematics.js → Track, Series → phases.js → Moments → measure.js → Measurement
+// Pipeline: pose.js → Frame[] (framing.js checks the edges) → kinematics.js → Track, Series → phases.js → Moments → measure.js → Measurement
 // → scoring.js (with rules.js) → Metric[] → report.js; history.js keeps Shot[] and turns them into Trend[].
 
 /** @typedef {{ x: number, y: number, z: number, visibility?: number, presence?: number }} Landmark */
@@ -22,7 +22,7 @@
 /** Frame indexes of the shot's key moments, plus the derived timings the measurements need.
  * @typedef {{ peak: number, set: number, top: number, release: number, dip: number, apex: number, snap: number, hold: number,
  *   gTop: number, eMax: number, held: number, jump: number, late: number, cut: boolean }} Moments */
-/** One raw reading. nograde = why it can't be graded even though it was read.
+/** One raw reading. nograde = why it can't be graded even though it was read, or with v NaN, why it couldn't be read.
  * @typedef {{ v: number, frame: number, conf: number, nograde?: string }} Measurement */
 /** Static coaching data for one measurement.
  * @typedef {{ id: RuleId, name: string, part: string, target: string, impact: 1 | 2 | 3, lo: number, hi: number, u: number,

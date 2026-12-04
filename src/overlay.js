@@ -3,9 +3,12 @@
 import { PoseLandmarker, DrawingUtils } from '../vendor/vision_bundle.mjs';
 import { SIDE } from './kinematics.js';
 
+/** @type {WeakMap<CanvasRenderingContext2D, DrawingUtils>} one per canvas rather than one per frame drawn */
+const utils = new WeakMap();
+
 /**
  * @param {CanvasRenderingContext2D} ctx sized to the video
- * @param {import('./contracts.js').Frame} frame
+ * @param {import('./contracts.js').Frame | undefined} frame nothing to draw: just clears
  * @param {{ hand: import('./contracts.js').Hand, skeleton: boolean, angles: boolean, elbow?: number, knee?: number }} opts
  */
 export function drawPose(ctx, frame, { hand, skeleton, angles, elbow, knee }) {
@@ -14,7 +17,8 @@ export function drawPose(ctx, frame, { hand, skeleton, angles, elbow, knee }) {
   if (!frame?.lm) return;
   const S = SIDE[hand], lm = frame.lm, s = width / 300; // strokes and text scale with the video size
   if (skeleton) {
-    const du = new DrawingUtils(ctx);
+    let du = utils.get(ctx);
+    if (!du) utils.set(ctx, (du = new DrawingUtils(ctx)));
     du.drawConnectors(lm, PoseLandmarker.POSE_CONNECTIONS, { color: 'rgba(255,255,255,.8)', lineWidth: 1.5 * s });
     du.drawConnectors(lm, [[S.sh, S.el], [S.el, S.wr], [S.wr, S.idx]].map(([start, end]) => ({ start, end })), { color: '#ff4b3e', lineWidth: 3.5 * s });
     du.drawLandmarks(lm, { color: '#ff4b3e', radius: 1.2 * s, lineWidth: 0 });

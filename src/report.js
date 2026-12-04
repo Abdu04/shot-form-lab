@@ -54,9 +54,13 @@ export function renderRows(metrics) {
   }).join('');
 }
 
-/** @param {number} count saved shots @param {string} [saveError] replaces the note when this shot couldn't be saved */
-export function historyNote(count, saveError) {
+/**
+ * @param {number} count saved shots @param {string} [saveError] replaces the note when this shot couldn't be saved
+ * @param {number} [dropped] old shots removed to make room for this one
+ */
+export function historyNote(count, saveError, dropped = 0) {
   if (saveError) return saveError;
+  if (dropped) return `${count} shot${count > 1 ? 's' : ''} saved on this device. Storage was nearly full, so the ${dropped} oldest were removed.`;
   return count > 1
     ? `${count} shots saved on this device. Each new clip adds one; clear them to start a new session.`
     : 'Analyze a few more shots to see your averages, spread and trends here. Shots are saved on this device only.';

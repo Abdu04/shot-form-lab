@@ -52,9 +52,13 @@ export function findMoments(s, hand, dt) {
   if (release < 0)
     return { error: "Couldn't track your shooting hand going up. Film one full shot with your whole body in frame." };
   let dip = argmax(hipY, release - sec(DIP_WINDOW_S), release); // lowest hips = bottom of the load
-  if (dip < 0) { dip = argmin(knee, release - sec(DIP_WINDOW_S), release); warnings.push('Your hips were hidden, so the dip was found from your knee angle instead.'); }
-  const apex = argmin(footY, dip, release + sec(APEX_WINDOW_S));
-  const jump = (footY[dip] - footY[apex]) / (footY[dip] - headY[dip]); // in body heights
+  const hipsSeen = dip >= 0;
+  if (!hipsSeen) dip = argmin(knee, release - sec(DIP_WINDOW_S), release);
+  // an upper-body close-up has no dip: dip and apex stay -1 and the leg readings come out NaN, ungraded
+  if (dip < 0) warnings.push('Your hips and legs were out of view, so the leg measurements and jump timing were skipped. Film from head to feet.');
+  else if (!hipsSeen) warnings.push('Your hips were hidden, so the dip was found from your knee angle instead.');
+  const apex = dip < 0 ? -1 : argmin(footY, dip, release + sec(APEX_WINDOW_S));
+  const jump = apex < 0 ? NaN : (footY[dip] - footY[apex]) / (footY[dip] - headY[dip]); // in body heights; NaN if feet or head unseen
   const snap = argmin(wrist, release, release + sec(SNAP_WINDOW_S));
   let hold = release;
   // "holding" = staying near your own full extension, so a short arm isn't also flagged as a dropped arm

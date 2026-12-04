@@ -14,5 +14,6 @@ test('malformed input throws a TypeError that names the problem', () => {
 });
 
 test('frames with no person found give a readable error, not a throw', () => {
-  assert.equal(analyze([{ t: 0 }, { t: DT }, { t: 2 * DT }]).error, "Couldn't find a person in enough frames. Keep your whole body in view and try again.");
+  const empty = Array.from({ length: 40 }, (_, i) => ({ t: i * DT }));
+  assert.equal(analyze(empty).error, "Couldn't find a person in enough frames. Keep your whole body in view and try again.");
 });

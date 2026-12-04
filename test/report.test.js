@@ -31,3 +31,7 @@ test('notes report skipped frames; the history note shows a save error', () => {
   assert.equal(historyNote(5, 'E'), 'E');
   assert.ok(historyNote(1).startsWith('Analyze a few more shots'));
 });
+
+test('the history note says when old shots were dropped to make room', () => {
+  assert.match(historyNote(30, '', 20), /^30 shots saved on this device\. Storage was nearly full, so the 20 oldest were removed\./);
+});

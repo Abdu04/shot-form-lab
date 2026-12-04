@@ -36,6 +36,7 @@ h1{font:clamp(42px,9vw,70px)/1 var(--marker);margin:0;animation:write .9s .45s c
 .mag:active{transform:translateY(2px)}
 .mag.red{color:#fff;font-size:17px;background:radial-gradient(130% 160% at 30% 15%,#ff7b70,#d62828 50%,#961717)}
 .mag.off{opacity:.55;cursor:wait}
+.mag:disabled{opacity:.45;cursor:not-allowed;transform:none}
 .seg{display:flex;gap:8px}
 .mag:has(input:checked),.keys .on{color:#fff;background:radial-gradient(130% 160% at 30% 15%,#62676f,#1d1f22 55%,#000)}
 .sr{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
