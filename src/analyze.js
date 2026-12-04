@@ -39,14 +39,3 @@ export function analyze(frames, hand = 'right', dt = 1 / 30) {
   const metrics = grade(measure(K, s, moments, hand), cam.known ? cam.view : ASSUMED_VIEW, hand);
   return { moments, elbow: s.elbow, knee: s.knee, metrics, focus: rank(metrics), warnings: [...found.warnings, ...cam.warnings], view: Math.round(cam.view) };
 }
-
-// Shot history. shots = [{ at, v: { [metric name]: graded value } }], oldest first; metrics = this shot's, for ranges and order.
-// Returns per metric the graded readings as [shot index, value], their mean, spread (sample SD) and how many hit the range.
-export function trends(shots, metrics) {
-  return metrics.map(m => {
-    const pts = shots.map((s, i) => [i, s.v[m.name]]).filter(([, v]) => Number.isFinite(v)), n = pts.length;
-    const mean = pts.reduce((a, [, v]) => a + v, 0) / n;
-    const sd = n > 1 ? Math.sqrt(pts.reduce((a, [, v]) => a + (v - mean) ** 2, 0) / (n - 1)) : NaN;
-    return { m, pts, n, mean, sd, hits: pts.filter(([, v]) => v >= m.lo && v <= m.hi).length };
-  }).filter(t => t.n);
-}

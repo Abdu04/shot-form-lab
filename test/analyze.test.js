@@ -1,6 +1,6 @@
 // End-to-end checks on synthetic shots (see fixtures/shot.js). Run: node --test
 import assert from 'node:assert/strict';
-import { analyze, trends } from '../src/analyze.js';
+import { analyze } from '../src/analyze.js';
 import { shot, DT as dt } from './fixtures/shot.js';
 
 const names = r => r.metrics.filter(m => m.status === 'fix').map(m => m.name).sort();
@@ -67,13 +67,6 @@ assert.deepEqual(lefty.metrics.map(m => m.status), good.metrics.map(m => m.statu
 assert.deepEqual(lefty.warnings, []);
 assert.ok(Math.abs(get(lefty, 'Elbow at the set point').v - get(good, 'Elbow at the set point').v) < 1);
 
-// shot history: mean, spread and hits per metric; a shot where a metric wasn't graded leaves a gap, not a zero
-const hist = trends([{ v: { 'Knee bend at the dip': 120, 'Guide hand': 40 } }, { v: { 'Knee bend at the dip': 140 } }, { v: { 'Knee bend at the dip': 130 } }],
-  good.metrics);
-assert.deepEqual(hist.map(t => t.m.name), ['Knee bend at the dip', 'Guide hand']);
-assert.deepEqual([hist[0].n, hist[0].mean, hist[0].sd, hist[0].hits], [3, 130, 10, 2]);
-assert.deepEqual(hist[1].pts, [[0, 40]]);
-assert.ok(isNaN(hist[1].sd) && hist[1].hits === 0);
 assert.equal(get(good, 'Follow-through hold').fmt(0.4), '0.40 s');
 
-console.log('ok: smoother, phases, grading, root-cause ranking, shot history, noise/dropouts, camera angle and occlusion all behave');
+console.log('ok: smoother, phases, grading, root-cause ranking, noise/dropouts, camera angle and occlusion all behave');
