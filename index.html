@@ -198,48 +198,22 @@ details ul{padding-left:1.1em;margin:6px 0}details li{margin-bottom:6px}
 <script type="module">
 import { PoseLandmarker, DrawingUtils } from './vendor/vision_bundle.mjs';
 import { analyze } from './src/analyze.js';
+import { loadLandmarker, openVideo, seek, readFrames, STEP, MAX_SECONDS } from './src/pose.js';
 import { loadShots, saveShot, clearShots, trends } from './src/history.js';
 import { summary } from './src/scoring.js';
 {
   const $ = id => document.getElementById(id);
   const vid = $('vid'), cv = $('cv'), ctx = cv.getContext('2d'), file = $('file'), scrub = $('scrub'), prog = $('prog');
-  const STEP = 1 / 30, MAX_S = 15, MB = 1048576;
+  const MB = 1048576;
   const ARM = { right: [[12, 14], [14, 16], [16, 20]], left: [[11, 13], [13, 15], [15, 19]] };
   const MARK = { ok: 'M5 17l7 8L28 6', fix: 'M17 4c8 0 12 6 11 12s-6 12-13 11S3 21 4 14 11 3 20 5', na: 'M7 16h18', skip: 'M7 16h18', close: 'M5 18c4-6 8-6 11-1s7 5 11-1' };
   const CHIP = { ok: 'On target', fix: 'Work on this', close: 'Borderline', skip: 'Not graded', na: 'Not measured' };
-  let pose, frames = [], res = null, clock = 0, hand = 'right', busy = true, clipAt = 0;
+  let pose, frames = [], res = null, clock = 0, hand = 'right', busy = true, clipAt = 0, missed = 0;
 
   const say = (msg, p) => { $('status').textContent = msg; prog.hidden = p == null; if (p != null) prog.value = p; };
   const lock = on => { busy = on; file.disabled = on; $('pickBtn').classList.toggle('off', on); };
   try { const h = localStorage.getItem('hand'); if (h === 'left' || h === 'right') hand = h; } catch {}
   document.querySelector(`input[name=hand][value=${hand}]`).checked = true;
-
-  async function load() {
-    const r = await fetch('vendor/pose_landmarker_full.task');
-    if (!r.ok) throw new Error(`model download failed (${r.status})`);
-    const total = +r.headers.get('content-length') || 9.4 * MB, parts = [], rd = r.body.getReader();
-    for (let got = 0; ;) {
-      const { done, value } = await rd.read();
-      if (done) break;
-      parts.push(value); got += value.length;
-      say(`Downloading the pose model, ${(got / MB).toFixed(1)} of ${(total / MB).toFixed(1)} MB`, got / total);
-    }
-    const buf = new Uint8Array(await new Blob(parts).arrayBuffer());
-    say('Starting the pose engine (14 MB)…');
-    const fileset = { wasmLoaderPath: 'vendor/vision_wasm_internal.js', wasmBinaryPath: 'vendor/vision_wasm_internal.wasm' };
-    const make = delegate => PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetBuffer: buf, delegate }, runningMode: 'VIDEO', numPoses: 1 });
-    pose = await make('GPU').catch(() => make('CPU'));
-  }
-
-  const seek = t => new Promise(ok => { vid.onseeked = ok; vid.currentTime = t; setTimeout(ok, 2000); });
-  const opened = () => new Promise((ok, bad) => {
-    const fail = () => bad(new Error("Couldn't open that video. Try a .mov or .mp4 from your camera."));
-    if (vid.error) return fail();
-    if (vid.readyState >= 2) return ok();
-    vid.addEventListener('loadeddata', ok, { once: true });
-    vid.addEventListener('error', fail, { once: true });
-    setTimeout(fail, 10000);
-  });
 
   function draw(i) {
     ctx.clearRect(0, 0, cv.width, cv.height);
@@ -267,7 +241,7 @@ import { summary } from './src/scoring.js';
     for (const b of document.querySelectorAll('[data-k]')) b.classList.toggle('on', res?.moments?.[b.dataset.k] === i);
     const key = document.querySelector('.keys .on');
     $('at').textContent = `${i + 1}/${frames.length} · ${frames[i].t.toFixed(2)} s${key ? ` · ${key.textContent}` : ''}`;
-    await seek(frames[i].t);
+    await seek(vid, frames[i].t);
     if (+scrub.value === i) draw(i);
   }
 
@@ -306,7 +280,8 @@ import { summary } from './src/scoring.js';
     const warn = [...r.warnings,
       ...(isNaN(r.view) ? [] : [`Camera angle: about ${r.view}° (90° is side-on, 0° is facing the camera).`]),
       ...(close ? [`${close} measurement${close > 1 ? 's are' : ' is'} borderline: inside this camera angle's margin of error, so not counted.`] : []),
-      ...(skipped ? [`${skipped} of ${r.metrics.length} measurements weren't graded because they couldn't be read reliably in this clip, so they don't count toward your fixes.`] : [])];
+      ...(skipped ? [`${skipped} of ${r.metrics.length} measurements weren't graded because they couldn't be read reliably in this clip, so they don't count toward your fixes.`] : []),
+      ...(missed ? [`${missed} video frame${missed > 1 ? 's' : ''} couldn't be read in time and ${missed > 1 ? 'were' : 'was'} skipped.`] : [])];
     $('warn').textContent = warn.join(' ');
     $('warn').hidden = !warn.length;
     $('score').textContent = `${onTarget}/${graded}`;
@@ -338,25 +313,16 @@ import { summary } from './src/scoring.js';
     lock(true); res = null;
     $('report').hidden = $('nav').hidden = true;
     try {
-      URL.revokeObjectURL(vid.src);
-      vid.src = URL.createObjectURL(f);
-      await vid.play().catch(() => {}); // iOS only decodes frames after play()
-      vid.pause();
-      await opened();
+      await openVideo(vid, f);
       $('empty').style.display = 'none';
       $('stage').classList.add('live');
       $('stage').style.setProperty('--ar', vid.videoWidth / vid.videoHeight);
       cv.width = vid.videoWidth; cv.height = vid.videoHeight;
-      const end = Math.min(vid.duration, MAX_S);
+      const end = Math.min(vid.duration, MAX_SECONDS);
       frames = [];
-      say(vid.duration > MAX_S ? `Long clip: reading the first ${MAX_S} s. Trim to one shot for best results.` : 'Tracking your body…', 0);
-      for (let t = 0; t < end; t += STEP) {
-        await seek(t);
-        const p = pose.detectForVideo(vid, (clock += STEP * 1000)); // timestamps must keep rising across videos
-        frames.push(p.landmarks[0] ? { t, lm: p.landmarks[0], w: p.worldLandmarks[0] } : { t });
-        draw(frames.length - 1);
-        prog.value = t / end;
-      }
+      say(vid.duration > MAX_SECONDS ? `Long clip: reading the first ${MAX_SECONDS} s. Trim to one shot for best results.` : 'Tracking your body…', 0);
+      const read = await readFrames(vid, pose, { clock, onFrame: (i, fr) => { frames[i] = fr; draw(i); prog.value = fr.t / end; } });
+      ({ frames, clock } = read); missed = read.missedSeeks;
       lock(false);
       clipAt = Date.now();
       show(analyze(frames, hand, STEP));
@@ -394,8 +360,11 @@ import { summary } from './src/scoring.js';
     if (res && !res.error) history(res);
   };
 
-  load().then(() => { lock(false); say('Ready. Record or choose a video of one shot.'); },
-    e => say(`Couldn't load the pose model: ${e.message}. Reload to try again.`));
+  loadLandmarker((got, total) => say(got < total ? `Downloading the pose model, ${(got / MB).toFixed(1)} of ${(total / MB).toFixed(1)} MB` : 'Starting the pose engine (14 MB)…', got < total ? got / total : null))
+    .then(({ landmarker, delegate }) => {
+      pose = landmarker; lock(false);
+      say(delegate === 'CPU' ? 'Ready. Record or choose a video of one shot. (No graphics acceleration on this device, so tracking is slower.)' : 'Ready. Record or choose a video of one shot.');
+    }, e => say(`Couldn't load the pose model: ${e.message}. Reload to try again.`));
 }
 </script>
 </body>
