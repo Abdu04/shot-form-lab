@@ -7,7 +7,7 @@ import { loadLandmarker, openVideo, releaseVideo, seek, readFrames, clock, fitWi
   TrackingError, STEP, MAX_SECONDS, FRAME_MAX_SIDE } from './pose.js';
 import { loadShots, saveShot, clearShots, trends } from './history.js';
 import { summary } from './scoring.js';
-import { reportNotes, renderFocus, renderRows, historyNote, renderTrends, missedNote, renderTimeline } from './report.js';
+import { reportNotes, renderFocus, renderRows, historyNote, renderTrends, missedNote, renderTimeline, PHASES } from './report.js';
 import { drawPose } from './overlay.js';
 
 /** @typedef {'dip' | 'set' | 'release' | 'snap'} Key the phase buttons' data-k values */
@@ -38,8 +38,16 @@ const say = (/** @type {string} */ msg, /** @type {number | null} */ p = null) =
 try { const h = localStorage.getItem('hand'); if (h === 'left' || h === 'right') hand = h; } catch {}
 /** @type {HTMLInputElement} */ (document.querySelector(`input[name=hand][value=${hand}]`)).checked = true;
 
+/** The phase frame i is, if it's one of the four. @param {number} i */
+const phaseAt = i => PHASES.find(([k]) => res?.moments[k] === i)?.[1];
+/** Canvas pixels per CSS pixel at the size the clip is shown (letterboxed like the video), so the overlay's lines and
+ * labels come out the same size on screen whatever the clip's resolution or the window's size. */
+const unit = () => { const s = Math.min(cv.clientWidth / cv.width, cv.clientHeight / cv.height); return s > 0 ? 1 / s : 1; };
 /** @param {import('./contracts.js').Frame | undefined} f @param {number} i */
-const draw = (f, i) => ctx && drawPose(ctx, f, { hand, skeleton: $('skel').checked, angles: $('angles').checked, elbow: res?.elbow[i], knee: res?.knee[i] });
+const draw = (f, i) => ctx && drawPose(ctx, f, { hand, skeleton: $('skel').checked, angles: $('angles').checked, elbow: res?.elbow[i],
+  knee: res?.knee[i], phase: phaseAt(i), unit: unit() });
+const redraw = () => { if (frames.length && !busy) draw(frames[+scrub.value], +scrub.value); };
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** @param {number} i */
 function label(i) {
@@ -70,7 +78,13 @@ async function go(i) {
   } finally { seeking = false; }
 }
 
-const step = (/** @type {number} */ d) => go(Math.min(frames.length - 1, Math.max(0, +scrub.value + d)));
+/** @param {number} d frames to move @returns {boolean} false at either end, where there is nothing to step to */
+function step(d) {
+  const i = Math.min(frames.length - 1, Math.max(0, +scrub.value + d));
+  if (busy || i === +scrub.value) return false;
+  go(i);
+  return true;
+}
 
 // Chrome throws on merely reading window.localStorage when site data is blocked; history.js then reports the failed save
 const store = (() => { try { return localStorage; } catch { const no = () => { throw new Error('storage blocked'); }; return { getItem: () => null, setItem: no, removeItem: no }; } })();
@@ -162,7 +176,19 @@ file.onchange = () => {
   try { localStorage.setItem('hand', hand); } catch {}
   if (frames.length && !busy) { show(grade()); go(+scrub.value); }
 });
-scrub.oninput = () => go(+scrub.value);
+// Dragging the playhead with a finger, a short tick as it passes a key moment, like a detent: you feel the phases go by
+// without looking down. Only for touch (a mouse has no motor) and only where the browser can (not iOS).
+let finger = false, from = 0;
+scrub.onpointerdown = (/** @type {PointerEvent} */ e) => { finger = e.pointerType === 'touch'; from = +scrub.value; };
+scrub.onpointerup = scrub.onpointercancel = () => { finger = false; };
+scrub.oninput = () => {
+  const i = +scrub.value, r = res;
+  // passed since the last input: between where the playhead was (exclusive) and where it is (inclusive)
+  const passed = (/** @type {number} */ m) => m >= 0 && (i > from ? m > from && m <= i : m >= i && m < from);
+  if (finger && r && PHASES.some(([k]) => passed(r.moments[k]))) navigator.vibrate?.(10);
+  from = i;
+  go(i);
+};
 // hover preview: a hairline and the readings under the pointer, without moving the playhead
 scrub.onpointermove = (/** @type {PointerEvent} */ e) => {
   if (!res || busy || e.pointerType === 'touch') return;
@@ -180,10 +206,34 @@ scrub.onpointerleave = () => { $('tlHover').hidden = true; };
 document.addEventListener('click', e => {
   const b = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-k],[data-f],[data-step]'));
   if (!b || !res) return;
-  if (b.dataset.step) return step(+b.dataset.step);
+  // the step buttons move on press (below); a click with no pointer behind it is Enter or Space
+  if (b.dataset.step) { if (e.detail === 0) step(+b.dataset.step); return; }
   go(b.dataset.k ? res.moments[/** @type {Key} */ (b.dataset.k)] : +(b.dataset.f ?? NaN));
-  $('stage').scrollIntoView({ block: 'nearest' });
+  $('stage').scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
 });
+
+// Holding a step button runs through the frames like holding an arrow key: one frame the moment it's pressed, then a
+// steady run after a short pause. Stepping on press rather than on release is what makes the buttons feel immediate.
+const HOLD_DELAY = 320, HOLD_EVERY = 66; // ms: about a keyboard's auto-repeat, ~15 frames a second
+let held = 0;
+const letGo = () => { clearTimeout(held); held = 0; };
+/** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('[data-step]')).forEach(b => {
+  const d = +(b.dataset.step ?? 0);
+  b.onpointerdown = e => {
+    if (!res || e.button !== 0) return;
+    letGo();
+    if (!step(d)) return;
+    const again = () => { held = step(d) ? setTimeout(again, HOLD_EVERY) : 0; };
+    held = setTimeout(again, HOLD_DELAY);
+  };
+  b.onpointerup = b.onpointercancel = b.onpointerleave = letGo;
+  b.oncontextmenu = e => e.preventDefault(); // a long press here is a hold, not a menu
+});
+addEventListener('blur', letGo);
+// iOS Safari only shows :active (the pressed look) on pages that listen for touches
+document.addEventListener('touchstart', () => {}, { passive: true });
+// the overlay is sized in screen pixels, so redraw it when the video's shown size changes (rotation, resizing)
+new ResizeObserver(redraw).observe($('stage'));
 
 // arrow keys step frames anywhere except form fields (the slider and hand buttons use them already)
 document.addEventListener('keydown', e => {
@@ -191,7 +241,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
   step(e.key === 'ArrowLeft' ? -1 : 1);
 });
-for (const t of [$('skel'), $('angles')]) t.onchange = () => { if (frames.length && !busy) draw(frames[+scrub.value], +scrub.value); };
+for (const t of [$('skel'), $('angles')]) t.onchange = redraw;
 $('clear').onclick = () => {
   if (!confirm("Delete all saved shots on this device? This can't be undone.")) return;
   clearShots(store);
