@@ -25,7 +25,7 @@ test('jitter plus every 7th frame missing moves the moments by only a few frames
 });
 
 test('picking the wrong hand (or a mirrored video) says which hand to switch to', () => {
-  assert.match(find({ mirror: true, yaw: 135 }).error, /switch to Left hand/);
+  assert.match(find({ mirror: true, yaw: 135 }).error, /switch to Left-handed/);
 });
 
 test('camera angle is read back from the shoulder and hip lines', () => {
@@ -42,5 +42,5 @@ test('an unreadable camera angle is reported instead of silently assumed', () =>
   const blind = analyze(shot({ hide: [11, 23] }), 'right', DT);
   assert.equal(blind.error, undefined);
   assert.ok(Number.isNaN(blind.view));
-  assert.ok(blind.warnings.includes("Couldn't tell the camera angle from this clip, so the margins assume 45°. Keep both shoulders and hips in frame."));
+  assert.ok(blind.warnings.includes('Camera angle unclear, so margins assume 45°. Keep both shoulders and hips in frame.'));
 });

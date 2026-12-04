@@ -4,7 +4,7 @@ import { RULES } from './rules.js';
 
 export const STORAGE_KEY = 'shots';
 export const MAX_SHOTS = 50; // keeps storage small
-const SAVE_ERROR = "Couldn't save this shot on this device (storage is full or blocked), so it isn't in your trends.";
+const SAVE_ERROR = "This shot couldn't be saved on this device (storage is full or blocked), so it isn't in your trends.";
 /** @type {import('./contracts.js').Status[]} */
 const SAVED = ['ok', 'fix', 'close']; // readings worth trending; skipped and missing ones would only add noise
 // ids map to themselves; rule names are how shots were keyed before ids existed
@@ -48,6 +48,14 @@ export function saveShot(storage, at, metrics) {
     try { storage.setItem(STORAGE_KEY, JSON.stringify(shots)); return { ok: true, shots, dropped: all.length - keep }; } catch {}
   }
   return { ok: false, error: SAVE_ERROR };
+}
+
+/**
+ * Takes one clip's entry out, for a shot that shouldn't count (a bad take, the wrong player). saveShot puts it back.
+ * @param {Pick<Storage, 'getItem' | 'setItem'>} storage @param {number} at the clip's id @returns {boolean} false if storage refused
+ */
+export function removeShot(storage, at) {
+  try { storage.setItem(STORAGE_KEY, JSON.stringify(loadShots(storage).filter(s => s.at !== at))); return true; } catch { return false; }
 }
 
 /** @param {Pick<Storage, 'removeItem'>} storage @returns {boolean} false if storage refused */

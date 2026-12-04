@@ -31,11 +31,11 @@ export function measure(K, s, mo, hand) {
     releaseHeight: { frame: release, v: at(s.arm, release), conf: conf(release, S.hip, S.sh, S.el) },
     wristSnap: { frame: snap, v: 180 - at(s.wrist, snap), conf: conf(snap, S.el, S.wr, S.idx) },
     hold: { frame: hold, v: held, conf: clipped ? 0 : conf(hold, S.sh, S.el, S.wr),
-      nograde: clipped ? 'Not graded: the clip ended (or lost your arm) during the follow-through. Keep filming 1 s after the release.' : undefined },
+      nograde: clipped ? 'Not graded: the clip ended, or lost your arm, during the follow-through. Keep filming a second after the release.' : undefined },
     guideHand: { frame: gTop, v: at(s.guide, gTop) - at(s.guide, set), conf: Math.min(conf(set, G.sh, G.el, G.wr), conf(gTop, G.sh, G.el, G.wr)) },
     // NaN jump = feet or head unseen; a jump under MIN_JUMP = a set shot (the rule's own na text)
     timing: { frame: apex, v: jump >= MIN_JUMP ? late : NaN, conf: Math.min(either(dip, [27], [28]), either(apex, [27], [28])),
-      nograde: isNaN(jump) ? 'Not measured: your feet or head were out of view, so the jump couldn\'t be read. Film from head to feet.' : undefined },
+      nograde: isNaN(jump) ? 'Not measured: feet or head were out of view, so the jump couldn\'t be read. Film head to feet.' : undefined },
     lean: { frame: release, v: at(s.lean, release), conf: either(release, [11, 23], [12, 24]) },
   };
 }

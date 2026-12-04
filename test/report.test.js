@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderRows, renderFocus, sparkline, reportNotes, historyNote, missedNote, rangeBar, renderTimeline, splitShown, INK } from '../src/report.js';
+import { renderRows, renderFocus, sparkline, reportNotes, historyNote, missedNote, rangeBar, renderTimeline, splitShown, INK, shotSummary, shotsCsv,
+  TRENDS_EMPTY } from '../src/report.js';
 import { grade, rank, summary } from '../src/scoring.js';
 import { trends } from '../src/history.js';
 import { analyze } from '../src/analyze.js';
@@ -9,14 +10,14 @@ import { shot, DT } from './fixtures/shot.js';
 
 test('rows show every status with its chip and gap', () => {
   const rows = renderRows(grade(ms({ knee: 138, extension: NaN, guideHand: 65 }), 90, 'right'));
-  for (const s of ['Borderline', 'Not graded', 'Not measured', 'Work on this', '35° outside the range']) assert.ok(rows.includes(s), s);
+  for (const s of ['Borderline', 'Not graded', 'Not measured', 'Work on this', '<dd class="gap">35°</dd>']) assert.ok(rows.includes(s), s);
 });
 
 test('focus gives the top two a why and a drill, and names the knock-ons', () => {
   const m3 = grade(ms({ knee: 170, setElbow: 112, guideHand: 65, lean: 40 }), 90, 'right'), f = renderFocus(rank(m3), m3);
   assert.equal(f.split('Why it matters:').length - 1, 2); assert.equal(f.split('Drill:').length - 1, 2);
   assert.ok(f.includes('Fixing this should also help your elbow at the set point.'));
-  assert.ok(renderFocus([], []).includes('Nothing major stands out.'));
+  assert.ok(renderFocus([], []).includes('Nothing to fix on this shot.'));
 });
 
 test('sparkline labels every reading and colours the latest by the range', () => {
@@ -26,10 +27,9 @@ test('sparkline labels every reading and colours the latest by the range', () =>
 });
 
 test('notes report skipped frames; the history note shows a save error', () => {
-  assert.ok(reportNotes(analyze(shot(), 'right', DT), summary(grade(ms(), 45, 'right')), 2).includes("2 video frames couldn't be read in time and were skipped."));
-  assert.equal(missedNote(1), "1 video frame couldn't be read in time and was skipped.");
-  assert.equal(historyNote(5, 'E'), 'E');
-  assert.ok(historyNote(1).startsWith('Analyze a few more shots'));
+  assert.ok(reportNotes(analyze(shot(), 'right', DT), summary(grade(ms(), 45, 'right')), 2).includes('2 frames were skipped because the video was slow to load them.'));
+  assert.equal(missedNote(1), '1 frame was skipped because the video was slow to load it.');
+  assert.equal(historyNote(5, true, 'E'), 'E');
 });
 
 test('range bar labels the band edges inside its scale and places the reading', () => {
@@ -60,6 +60,34 @@ test('timeline draws both curves, breaks them at gaps, and marks each phase in o
   assert.ok(!noDip.includes('data-k="dip"') && noDip.includes('data-k="set"'), 'a phase that was not found gets no marker');
 });
 
-test('the history note says when old shots were dropped to make room', () => {
-  assert.match(historyNote(30, '', 20), /^30 shots saved on this device\. Storage was nearly full, so the 20 oldest were removed\./);
+test('the history note counts the saved shots and says whether this one is among them', () => {
+  assert.equal(historyNote(0, false), 'No saved shots.');
+  assert.equal(historyNote(1, true), 'Saved on this device.');
+  assert.equal(historyNote(6, true), '6 shots on this device, including this one.');
+  assert.equal(historyNote(1, false), "1 shot on this device. This one isn't counted.");
+  assert.equal(historyNote(30, true, '', 20), '30 shots on this device, including this one. Storage was nearly full, so the 20 oldest were removed.');
+  assert.match(TRENDS_EMPTY, /Trends start with your second shot\./);
+});
+
+test('the text summary leads with the score and the fixes, then lists every reading with its mark', () => {
+  const m = grade(ms({ knee: 170, setElbow: 112, extension: NaN }), 90, 'right'), text = shotSummary(m, rank(m), summary(m));
+  const lines = text.split('\n');
+  assert.match(lines[0], /^Shot Form Lab: \d+ of \d+ on target$/);
+  assert.equal(lines[2], 'Fix first');
+  assert.match(lines[3], /^1\. Knee bend at the dip: 170°, 35° outside the range \(pro 100–135°\)$/);
+  assert.ok(lines.includes('– Arm extension: not measured'));
+  assert.ok(lines.includes('– Elbow alignment: 0° (pro within 20°), not graded'), 'side-on alignment is shown but not graded');
+  assert.ok(lines.some(l => l.startsWith('✓ Release height: ')));
+  assert.ok(shotSummary([], [], { graded: 0, onTarget: 0, borderline: 0, notGraded: 0, total: 0 }).includes('Nothing to fix on this shot.'));
+});
+
+test('the CSV has a header with units and signs, local date and time, and blanks for ungraded readings', () => {
+  const at = new Date(2026, 10, 20, 17, 5).getTime(), csv = shotsCsv([{ at, v: { knee: 121.5, alignment: -4 } }, { at: at + 86400000, v: {} }]);
+  assert.ok(csv.startsWith('\uFEFF'), 'a byte-order mark, so spreadsheet apps read the degree signs');
+  const [head, first, second] = csv.slice(1).trim().split('\r\n');
+  assert.match(head, /^Date,Time,Knee bend at the dip \(°\),/);
+  assert.ok(head.includes('"Elbow alignment (°, + = out)"'), 'a header holding a comma is quoted');
+  assert.ok(head.includes('"Release timing (s, + = after peak)"'));
+  assert.equal(first.split(',').slice(0, 5).join(','), '2026-11-20,17:05,121.5,,-4');
+  assert.equal(second, '2026-11-21,17:05' + ','.repeat(10));
 });

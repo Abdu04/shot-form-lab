@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0B0E14">
 <title>Shot Form Lab</title>
+<meta name="description" content="Film one jump shot. See your joint angles against pro ranges, and what to fix first.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
@@ -53,7 +54,16 @@ button{font:inherit;color:inherit}
 .btn.off{opacity:.5;cursor:wait}
 .btn:disabled{opacity:.4;cursor:not-allowed}
 .btn.icon{width:40px;padding:0;font-size:22px;font-weight:400}
-@media(pointer:coarse){.btn{min-height:44px}.btn.icon{width:44px}}
+.btn.sm{min-height:34px;padding:0 12px;font-size:13px;gap:7px}
+.ico{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.btn.danger{border-color:rgba(239,68,68,.55);color:var(--off-ink)}
+@media(hover:hover){.btn.danger:hover{background:rgba(239,68,68,.12);border-color:var(--off)}}
+/* a quiet inline action inside a sentence */
+.link{padding:0;border:0;background:none;color:var(--chalk);font:inherit;font-weight:500;text-decoration:underline;text-decoration-color:var(--line-2);
+  text-underline-offset:3px;cursor:pointer;transition:text-decoration-color var(--fast)}
+@media(hover:hover){.link:hover{text-decoration-color:var(--chalk)}}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+@media(pointer:coarse){.btn{min-height:44px}.btn.icon{width:44px}.btn.sm{min-height:40px}}
 
 /* workspace */
 .work{display:grid;gap:20px;padding:0 16px 40px;max-width:1600px;margin:0 auto}
@@ -63,12 +73,21 @@ button{font:inherit;color:inherit}
 .stage video,.stage canvas{object-fit:contain}
 .deck{display:flex;flex-direction:column;gap:12px;padding:12px 16px 16px;background:var(--panel);border-block:1px solid var(--line)}
 
-/* status + progress */
-#status{margin:0;font-size:14px;color:var(--steel)}
-progress{display:block;width:100%;height:3px;margin-top:8px;border:0;border-radius:2px;background:var(--line);-webkit-appearance:none;appearance:none;overflow:hidden}
-progress::-webkit-progress-bar{background:var(--line)}
-progress::-webkit-progress-value{background:var(--amber)}
-progress::-moz-progress-bar{background:var(--amber)}
+/* status + progress: what's happening, the live count, and a bar that only shows real progress */
+.st-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-height:21px;margin:0;font-size:14px;color:var(--steel)}
+#status{color:var(--chalk);font-weight:600}
+#status:empty{display:none}
+#stDetail{font-variant-numeric:tabular-nums}
+.proc.err #status{color:var(--off-ink)}
+.proc.err #status::before{content:"";display:inline-block;width:11px;height:10px;margin-right:8px;background:var(--off);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.proc.err #stDetail{flex-basis:100%;max-width:62ch;color:var(--chalk)}
+.kb{display:none;font-size:13px}
+@media(hover:hover) and (pointer:fine){.proc.done .kb{display:inline}}
+kbd{display:inline-block;min-width:20px;padding:0 4px;border:1px solid var(--line-2);border-radius:3px;font:500 12px/18px var(--font);text-align:center;color:var(--chalk)}
+.meter{position:relative;height:2px;margin-top:10px;overflow:hidden;border-radius:1px;background:var(--line)}
+.meter i{position:absolute;inset:0;background:var(--amber);transform-origin:0 50%;transform:scaleX(var(--p,0));transition:transform .16s linear}
+.meter.jump i{transition:none}
+.meter.busy i{right:auto;width:28%;transform:none;animation:sweep 1.4s cubic-bezier(.45,0,.55,1) infinite}
 
 /* readouts above the timeline */
 #nav{display:grid;gap:10px}
@@ -137,11 +156,20 @@ progress::-moz-progress-bar{background:var(--amber)}
 
 /* sidebar */
 .side{padding:4px 0 0}
-.side:has(#report:not([hidden])) .lead{display:none}
+.side:has(#report:not([hidden])) .lead,.side:has(#pending:not([hidden])) .lead{display:none}
+/* while a clip is tracked: where the report will be, so the sidebar doesn't look finished or empty */
+.pending{margin-bottom:8px}
+.pending .note{margin:14px 0 18px}
+.ghost{border-radius:4px;background:var(--line)}
+.g-score{width:112px;height:44px}
+.g-row{position:relative;height:52px;border-radius:0;background:none;border-top:1px solid var(--line)}
+.g-row::before,.g-row::after{content:"";position:absolute;left:0;border-radius:3px;background:var(--line)}
+.g-row::before{top:14px;width:38%;height:9px}.g-row::after{top:33px;width:100%;height:4px;opacity:.7}
 .lead{margin:0 0 20px;max-width:46ch;font-size:17px;line-height:1.5}
 h2{margin:0 0 12px;font-size:15px;font-weight:650;line-height:1.3}
 .blk{margin-top:24px;padding-top:20px;border-top:1px solid var(--line)}
 .sum{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px}
+.sum .acts{margin-left:auto;align-self:center}
 .score{margin:0;font-size:56px;font-weight:600;font-stretch:80%;line-height:1;letter-spacing:-.02em}
 .score small{font-size:inherit;font-weight:500;color:var(--steel)}
 .sum p:last-child{margin:0;color:var(--steel)}
@@ -155,7 +183,8 @@ h2{margin:0 0 12px;font-size:15px;font-weight:650;line-height:1.3}
 .fixes{display:grid;gap:10px;margin:0;padding:0;list-style:none;counter-reset:fx}
 .fx{position:relative;padding:14px 16px 16px 50px;border:1px solid var(--line);border-radius:6px;background:var(--raise);counter-increment:fx}
 .fx::before{content:counter(fx);position:absolute;left:16px;top:12px;font-size:28px;font-weight:600;font-stretch:75%;line-height:1;color:var(--steel)}
-.fx.none{padding-left:16px;color:var(--steel)}.fx.none::before{content:none}
+.fx.none{display:flex;gap:10px;padding-left:16px;color:var(--steel)}.fx.none::before{content:none}
+.fx.none .ico{margin-top:3px;stroke:var(--ok);stroke-width:2}
 .fx-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
 .fx-head b{font-size:17px;font-weight:600}
 .gap{color:var(--off-ink);font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
@@ -209,7 +238,15 @@ h2{margin:0 0 12px;font-size:15px;font-weight:650;line-height:1.3}
 .tt tbody th{font-weight:500}
 .tt td:last-child{width:96px;padding-right:0}
 .spark{display:block;width:96px;height:32px;overflow:visible}
-#clear{margin-top:14px}
+#histActs,.confirm{margin-top:14px}
+.confirm{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 14px;border:1px solid rgba(239,68,68,.35);border-radius:6px}
+.confirm p{margin:0;font-size:14px}
+/* until there are two shots: where the trends will be */
+.empty{display:flex;align-items:center;gap:16px;margin-top:12px;padding:14px 16px;border:1px dashed var(--line-2);border-radius:6px;font-size:13px;color:var(--steel)}
+.empty p{margin:0;max-width:52ch}
+.empty b{display:block;margin-bottom:2px;color:var(--chalk);font-size:14px;font-weight:600}
+.empty .ghost{flex:none;width:96px;height:32px;background:none;fill:var(--line-2);stroke:var(--line-2);stroke-width:1.5;stroke-dasharray:3 3}
+.empty .ghost circle{stroke:none}
 
 /* how to film it */
 .guide{border-top:1px solid var(--line)}
@@ -229,9 +266,13 @@ h2{margin:0 0 12px;font-size:15px;font-weight:650;line-height:1.3}
 @keyframes ink{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
 @keyframes pop{from{opacity:0}}
 @keyframes rise{from{opacity:0;transform:translateY(-4px)}}
+@keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(360%)}}
 
-@media(min-width:420px){.keys{grid-template-columns:repeat(4,minmax(0,1fr))}.keys .btn{padding:0 8px}}
+/* four phase buttons in a row only once "Follow-through" fits in a quarter */
+@media(min-width:600px){.keys{grid-template-columns:repeat(4,minmax(0,1fr))}.keys .btn{padding:0 8px}}
 @media(max-width:419px){.tt .sd{display:none}}
+@media(max-width:379px){.spark,.tt td:last-child{width:64px}}
+@media(max-width:479px){.sum .acts{flex-basis:100%;margin:10px 0 0}.sum .acts .btn{flex:1}}
 @media(min-width:560px){.phases ol{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(min-width:720px){
   .work{padding:20px 20px 40px}
@@ -253,7 +294,8 @@ h2{margin:0 0 12px;font-size:15px;font-weight:650;line-height:1.3}
   .film{position:sticky;top:76px;display:flex;flex-direction:column;height:calc(100dvh - 96px)}
   .stage{flex:1 1 0;height:auto;min-height:260px}
 }
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}
+  .meter.busy i{width:100%;opacity:.35}}
 </style>
 </head>
 <body>
@@ -261,10 +303,10 @@ h2{margin:0 0 12px;font-size:15px;font-weight:650;line-height:1.3}
   <h1 class="brand">Shot Form Lab</h1>
   <div class="controls">
     <div class="seg" role="radiogroup" aria-label="Shooting hand">
-      <label><input class="sr" type="radio" name="hand" value="right" checked>Right hand</label>
-      <label><input class="sr" type="radio" name="hand" value="left">Left hand</label>
+      <label><input class="sr" type="radio" name="hand" value="right" checked>Right-handed</label>
+      <label><input class="sr" type="radio" name="hand" value="left">Left-handed</label>
     </div>
-    <label class="btn primary off" id="pickBtn"><input class="sr" type="file" id="file" accept="video/*" disabled>Record or choose a video</label>
+    <label class="btn primary off" id="pickBtn"><input class="sr" type="file" id="file" accept="video/*" disabled><span id="pickLabel">Analyze a shot</span></label>
   </div>
 </header>
 
@@ -303,7 +345,10 @@ h2{margin:0 0 12px;font-size:15px;font-weight:650;line-height:1.3}
     </div>
 
     <div class="deck">
-      <div><p id="status" role="status">Loading…</p><progress id="prog" max="1" value="0"></progress></div>
+      <div class="proc" id="proc">
+        <p class="st-line"><span id="status" role="status">Loading the pose engine</span><span id="stDetail"></span><span class="kb"><kbd>←</kbd> <kbd>→</kbd> step a frame</span></p>
+        <div class="meter busy" id="prog" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+      </div>
 
       <div id="nav" hidden>
         <div class="readout">
@@ -328,67 +373,87 @@ h2{margin:0 0 12px;font-size:15px;font-weight:650;line-height:1.3}
       </div>
 
       <div class="phases">
-        <p>It finds four moments in your shot and measures each one.</p>
+        <p>Every shot is measured at four moments.</p>
         <ol>
           <li><b>Dip</b>Knee bend</li>
           <li><b>Set point</b>Elbow angle and alignment</li>
-          <li><b>Release</b>Arm extension, release height, guide hand, timing, lean</li>
-          <li><b>Follow-through</b>Wrist snap and how long you hold it</li>
+          <li><b>Release</b>Extension, release height, guide hand, timing, lean</li>
+          <li><b>Follow-through</b>Wrist snap and hold</li>
         </ol>
       </div>
     </div>
   </section>
 
   <aside class="side" aria-label="Diagnosis">
-    <p class="lead">Film one jump shot side-on from your shooting-hand side (most accurate) or from 45° in front, whole body in frame. You get your angles, how they compare with typical pro ranges, and what to fix first.</p>
+    <p class="lead">Film one jump shot from the side. See your angles against pro ranges, and what to fix first.</p>
+
+    <div class="pending" id="pending" hidden>
+      <div class="ghost g-score"></div>
+      <p class="note">Your report appears here when tracking finishes.</p>
+      <div class="ghost g-row"></div><div class="ghost g-row"></div><div class="ghost g-row"></div>
+    </div>
 
     <section id="report" hidden>
-      <div class="sum"><p class="score" id="score"></p><p>measurements on target</p></div>
+      <div class="sum">
+        <p class="score" id="score"></p><p>measurements on target</p>
+        <div class="acts">
+          <button class="btn sm" id="share"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V2M5 5l3-3 3 3M3 8v6h10V8"/></svg><span class="lbl">Share</span></button>
+          <button class="btn sm" id="saveFrame" title="Download this frame with the overlay"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M5 7l3 3 3-3M3 13.5h10"/></svg><span class="lbl">Save frame</span></button>
+        </div>
+      </div>
       <ul class="notes" id="warn" hidden></ul>
       <section class="blk"><h2>Fix these first</h2><ol class="fixes" id="top"></ol></section>
       <section class="blk"><h2>Every measurement</h2><div class="rows" id="rows"></div></section>
       <section class="blk">
         <h2>Across your shots</h2>
-        <p class="note" id="histNote"></p>
+        <p class="note"><span id="histNote"></span> <button class="link" id="keep">Leave this shot out</button></p>
         <div id="trend"></div>
-        <button class="btn" id="clear" hidden>Clear saved shots</button>
+        <div class="acts" id="histActs">
+          <button class="btn sm" id="exportCsv"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M5 7l3 3 3-3M3 13.5h10"/></svg>Export CSV</button>
+          <button class="btn sm" id="clear">Clear history</button>
+        </div>
+        <div class="confirm" id="confirm" role="group" aria-labelledby="confirmText" hidden>
+          <p id="confirmText"></p>
+          <div class="acts"><button class="btn sm danger" id="confirmYes">Delete</button><button class="btn sm" id="confirmNo">Cancel</button></div>
+        </div>
       </section>
-      <p class="note foot">Pro ranges are typical values from shooting coaching and biomechanics studies, not measurements of any one player. To compare with a specific player, run a side-on clip of their shot through here and read their numbers. Hand and wrist points from a phone video are approximate; trust trends over several shots more than any single number.</p>
+      <p class="note foot">Pro ranges are typical values from coaching and biomechanics research, not any one player's. To compare with a player, run a side-on clip of their shot. Hand and wrist points from phone video are approximate, so trust the trend over any single reading.</p>
     </section>
 
     <details class="guide" id="guide" open>
       <summary>How to film it</summary>
       <ul>
-        <li><b>Phone still and level</b> (tripod, or propped on a bag), 3–5 m away, about waist height.</li>
-        <li><b>Side-on from your shooting-hand side</b> gives the truest angles. 45° in front of your shooting hand also checks elbow alignment, with wider margins. Feet to ball stay in frame.</li>
-        <li><b>Pick the hand you shoot with.</b> Selfie-camera videos can be mirrored, which swaps hands.</li>
-        <li><b>One shot per clip.</b> Start just before the dip, keep filming 1 s after the release.</li>
-        <li><b>Normal Video, not Slo-mo:</b> slow motion stretches the timing numbers. Good light helps.</li>
+        <li><b>Phone still, about waist height,</b> 3–5 m away. A tripod or a bag will do.</li>
+        <li><b>Side-on, from your shooting hand,</b> head to feet and ball in frame. From 45° in front you also get elbow alignment, with wider margins.</li>
+        <li><b>Set your shooting hand</b> at the top. Selfie video can be mirrored, which swaps hands.</li>
+        <li><b>One shot per clip.</b> Start just before the dip; stop a second after the release.</li>
+        <li><b>Normal video, not slo-mo.</b> Slow motion stretches the timing. Good light helps.</li>
       </ul>
     </details>
   </aside>
 </main>
+<p class="sr" id="announce" aria-live="polite"></p>
 
 <script type="importmap">
 {
  "imports": {
-  "./src/analyze.js": "./src/analyze.js?v=5bc6edb070",
+  "./src/analyze.js": "./src/analyze.js?v=0066738637",
   "./src/contracts.js": "./src/contracts.js?v=c04ea6bfa7",
-  "./src/framing.js": "./src/framing.js?v=0bb9b61ed5",
-  "./src/history.js": "./src/history.js?v=a351356e08",
+  "./src/framing.js": "./src/framing.js?v=346a9a572b",
+  "./src/history.js": "./src/history.js?v=9b6dfba965",
   "./src/kinematics.js": "./src/kinematics.js?v=5925871ac6",
   "./src/labels.js": "./src/labels.js?v=a629d411c6",
-  "./src/measure.js": "./src/measure.js?v=cad5b0ab7f",
+  "./src/measure.js": "./src/measure.js?v=63d125e10d",
   "./src/overlay.js": "./src/overlay.js?v=3ce9c3852e",
-  "./src/phases.js": "./src/phases.js?v=8f0931f4c1",
-  "./src/pose.js": "./src/pose.js?v=e39f5ed7f2",
-  "./src/report.js": "./src/report.js?v=2e50072a93",
-  "./src/rules.js": "./src/rules.js?v=fcd7993039",
-  "./src/scoring.js": "./src/scoring.js?v=188995e430",
+  "./src/phases.js": "./src/phases.js?v=cdf07731f7",
+  "./src/pose.js": "./src/pose.js?v=b230361c37",
+  "./src/report.js": "./src/report.js?v=6fa9732d1c",
+  "./src/rules.js": "./src/rules.js?v=92336e8851",
+  "./src/scoring.js": "./src/scoring.js?v=58956c865a",
   "./vendor/vision_bundle.mjs": "./vendor/vision_bundle.mjs?v=fb0c02c296"
  }
 }
 </script>
-<script type="module" src="src/app.js?v=8ebbfae4e5"></script>
+<script type="module" src="src/app.js?v=43d2f4ef0e"></script>
 </body>
 </html>

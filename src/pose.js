@@ -13,7 +13,8 @@ export const MAX_MISSED_IN_ROW = 5; // this many seeks in a row timing out means
 export const FRAME_MAX_SIDE = 1280; // frames are scaled to this for tracking and the overlay: 4K costs 9× the work, gains nothing
 export const MODEL_BYTES_ESTIMATE = 9.4 * 1048576; // for the progress bar when the server sends no content-length
 
-/** A problem with the clip itself, with a message written for the user. Anything else thrown here is a bug. */
+/** A problem with the clip itself. The page heads it "Couldn't read this video"; the message says why and what to do.
+ * Anything else thrown here is a bug. */
 export class ClipError extends Error {
   /** @param {string} message */
   constructor(message) { super(message); this.name = 'ClipError'; }
@@ -23,8 +24,8 @@ export class TrackingError extends Error {
   /** @param {unknown} cause */
   constructor(cause) { super(`pose tracking failed: ${cause instanceof Error ? cause.message : cause}`, { cause }); this.name = 'TrackingError'; }
 }
-const FORMAT = "This browser can't play this video's format (phone videos are often HEVC). Try this page on the phone that filmed it, or set the camera to Most Compatible (iPhone: Settings › Camera › Formats) and film again.";
-const OPEN = "Couldn't open that video. Try a .mov or .mp4 from your camera.";
+const FORMAT = "This browser can't play its format (often HEVC from phones). Open this page on the phone that filmed it, or set the camera to Most Compatible (iPhone: Settings › Camera › Formats).";
+const OPEN = 'Try a .mov or .mp4 straight from your camera.';
 
 /** @param {unknown} e */
 export const isAbort = e => e instanceof Error && e.name === 'AbortError';
@@ -41,6 +42,9 @@ export function clock(start = 0) {
   let ms = start;
   return () => (ms += STEP * 1000);
 }
+
+/** How many frames readFrames analyses in a clip this long. @param {number} duration seconds */
+export const frameCount = duration => Math.floor(Math.min(duration, MAX_SECONDS) / STEP - 1e-9) + 1; // t = i·STEP avoids float drift
 
 /** @param {number} w @param {number} h @param {number} max longest side @returns {{ width: number, height: number }} */
 export function fitWithin(w, h, max) {
@@ -114,7 +118,7 @@ export async function openVideo(video, file, { signal, timeoutMs = OPEN_TIMEOUT_
     if (video.duration === Infinity && (await seek(video, 1e9, timeoutMs, signal))) await seek(video, 0, timeoutMs, signal);
     stop(signal);
     if (!(video.duration > 0 && Number.isFinite(video.duration)))
-      throw new ClipError("Couldn't tell how long this video is. Save it again from your camera or gallery app and try again.");
+      throw new ClipError("Its length couldn't be read. Save it again from your camera or gallery app, then try again.");
   } catch (e) {
     releaseVideo(video);
     if (isAbort(e) || e instanceof ClipError) throw e;
@@ -230,7 +234,7 @@ export function frameGrabber(canvas) {
  *   a TrackingError when the landmarker throws, or an AbortError
  */
 export async function readFrames(video, landmarker, { tick, signal, onFrame, seekTimeoutMs = SEEK_TIMEOUT_MS, ready, source = v => v }) {
-  const n = Math.floor(Math.min(video.duration, MAX_SECONDS) / STEP - 1e-9) + 1; // t = i·STEP avoids float drift
+  const n = frameCount(video.duration);
   const live = signal ?? new AbortController().signal;
   /** @type {Frame[]} */
   const frames = [];
@@ -249,10 +253,10 @@ export async function readFrames(video, landmarker, { tick, signal, onFrame, see
       try { p = landmarker.detectForVideo(source(video), tick()); } catch (e) { throw new TrackingError(e); }
       f = p.landmarks[0] ? { t, lm: p.landmarks[0], w: p.worldLandmarks[0] } : { t };
     } else {
-      if (video.error) throw new ClipError(`This video couldn't be decoded past ${t.toFixed(2)} s, so it may be damaged. Save it again from your camera app, or try this page on the phone that filmed it.`);
+      if (video.error) throw new ClipError(`It stops decoding at ${t.toFixed(2)} s and may be damaged. Save it again from your camera app, or open this page on the phone that filmed it.`);
       if (await ready?.(live)) continue; // the page was hidden: try this frame again
       stop(signal);
-      if (++inRow >= MAX_MISSED_IN_ROW) throw new ClipError('The video stopped loading frames partway through. Try again; if it keeps happening, trim the clip to the one shot and choose it again.');
+      if (++inRow >= MAX_MISSED_IN_ROW) throw new ClipError('Frames stopped loading partway through. Try again; if it repeats, trim the clip to the one shot.');
       missedSeeks++;
     }
     frames.push(f);

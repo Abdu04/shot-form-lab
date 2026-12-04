@@ -32,7 +32,7 @@
     "Elbow alignment",
     "ok",
     0,
-    "0° out",
+    "0°",
     null,
     "±13°",
     0.95
@@ -136,7 +136,7 @@
     "Elbow alignment",
     "ok",
     0,
-    "0° out",
+    "0°",
     null,
     "±13°",
     0.95
@@ -243,7 +243,7 @@
     "Elbow alignment",
     "skip",
     0,
-    "0° in",
+    "0°",
     null,
     "±17°",
     0
@@ -453,7 +453,7 @@
     "Elbow alignment",
     "skip",
     0,
-    "0° in",
+    "0°",
     null,
     "±17°",
     0
@@ -557,7 +557,7 @@
     "Elbow alignment",
     "ok",
     0,
-    "0° out",
+    "0°",
     null,
     "±13°",
     0.95
@@ -661,7 +661,7 @@
     "Elbow alignment",
     "ok",
     0,
-    "0° in",
+    "0°",
     null,
     "±13°",
     0.95
@@ -765,7 +765,7 @@
     "Elbow alignment",
     "ok",
     0,
-    "0° out",
+    "0°",
     null,
     "±5°",
     0.95
@@ -869,7 +869,7 @@
     "Elbow alignment",
     "ok",
     0,
-    "0° in",
+    "0°",
     null,
     "±13°",
     0.95
@@ -941,7 +941,7 @@
   "focus": []
  },
  "wrongHand": {
-  "error": "Couldn't find a shooting motion: the arm never went from bent to straight. Film one full shot. Your left hand went highest: if you shoot left-handed (or the video is mirrored), switch to Left hand."
+  "error": "The shooting arm never went from bent to straight. Film one full shot. Your left hand went highest. If you shoot left-handed, or the video is mirrored, switch to Left-handed."
  },
  "filmedGuideSide": {
   "moments": {
@@ -953,7 +953,7 @@
   },
   "view": 45,
   "warnings": [
-   "You were filmed from your guide-hand side, so your shooting arm was partly behind your body. Film from your right-hand side."
+   "Filmed from your guide-hand side, so your shooting arm was partly hidden. Film from your right-hand side."
   ],
   "metrics": [
    [
@@ -978,7 +978,7 @@
     "Elbow alignment",
     "ok",
     0,
-    "0° out",
+    "0°",
     null,
     "±13°",
     0.95
@@ -1082,7 +1082,7 @@
     "Elbow alignment",
     "skip",
     0,
-    "0° in",
+    "0°",
     null,
     "±17°",
     0
@@ -1188,7 +1188,7 @@
     "Elbow alignment",
     "skip",
     0,
-    "0° in",
+    "0°",
     null,
     "±17°",
     0
@@ -1294,7 +1294,7 @@
     "Elbow alignment",
     "skip",
     0,
-    "0° in",
+    "0°",
     null,
     "±17°",
     0

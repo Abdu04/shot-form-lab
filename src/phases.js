@@ -39,24 +39,24 @@ export function findMoments(s, hand, dt) {
   const highest = y => Math.min(...y.filter(v => !isNaN(v)));
   const Other = other[0].toUpperCase() + other.slice(1);
   const handHint = highest(guideWristY) < highest(wristY) - HAND_HINT_M
-    ? `Your ${other} hand went highest: if you shoot ${other}-handed (or the video is mirrored), switch to ${Other} hand.` : '';
+    ? `Your ${other} hand went highest. If you shoot ${other}-handed, or the video is mirrored, switch to ${Other}-handed.` : '';
   if (handHint) warnings.push(handHint);
   const peak = argmin(wristY, 0, n - 1); // highest hand relative to the body: inside the follow-through
   const set = argmin(elbow, peak - sec(SET_WINDOW_S), peak, raised); // most bent elbow while the ball is up
   const top = argmax(elbow, set, peak + sec(TOP_WINDOW_S)), eMax = elbow[top];
   if (peak < 0 || set < 0 || top < 0 || !(eMax - elbow[set] >= MIN_ELBOW_TRAVEL))
-    return { error: `Couldn't find a shooting motion: the arm never went from bent to straight. Film one full shot. ${handHint}`.trim() };
+    return { error: `The shooting arm never went from bent to straight. Film one full shot. ${handHint}`.trim() };
   // release = fastest hand relative to the body, above the shoulder, in the second half of the elbow opening: the
   // ball can't leave a mostly bent arm, and in the air it leaves once the hand starts slowing against the body
   const release = argmax(speed, set, peak, i => above(i) && elbow[i] >= (elbow[set] + eMax) / 2);
   if (release < 0)
-    return { error: "Couldn't track your shooting hand going up. Film one full shot with your whole body in frame." };
+    return { error: 'Your shooting hand was lost on the way up. Keep your whole body and the ball in frame.' };
   let dip = argmax(hipY, release - sec(DIP_WINDOW_S), release); // lowest hips = bottom of the load
   const hipsSeen = dip >= 0;
   if (!hipsSeen) dip = argmin(knee, release - sec(DIP_WINDOW_S), release);
   // an upper-body close-up has no dip: dip and apex stay -1 and the leg readings come out NaN, ungraded
-  if (dip < 0) warnings.push('Your hips and legs were out of view, so the leg measurements and jump timing were skipped. Film from head to feet.');
-  else if (!hipsSeen) warnings.push('Your hips were hidden, so the dip was found from your knee angle instead.');
+  if (dip < 0) warnings.push('Hips and legs were out of view, so leg readings and jump timing were skipped. Film head to feet.');
+  else if (!hipsSeen) warnings.push('Hips were hidden, so the dip was found from your knee angle instead.');
   const apex = dip < 0 ? -1 : argmin(footY, dip, release + sec(APEX_WINDOW_S));
   const jump = apex < 0 ? NaN : (footY[dip] - footY[apex]) / (footY[dip] - headY[dip]); // in body heights; NaN if feet or head unseen
   const snap = argmin(wrist, release, release + sec(SNAP_WINDOW_S));
@@ -85,7 +85,7 @@ export function cameraView(K, hand, from, to) {
   }
   const view = median(lines), known = !isNaN(view), warnings = [];
   if (median(nearGap) > GUIDE_SIDE_GAP_M && view > GUIDE_SIDE_MIN_VIEW)
-    warnings.push(`You were filmed from your guide-hand side, so your shooting arm was partly behind your body. Film from your ${hand}-hand side.`);
-  if (!known) warnings.push("Couldn't tell the camera angle from this clip, so the margins assume 45°. Keep both shoulders and hips in frame.");
+    warnings.push(`Filmed from your guide-hand side, so your shooting arm was partly hidden. Film from your ${hand}-hand side.`);
+  if (!known) warnings.push('Camera angle unclear, so margins assume 45°. Keep both shoulders and hips in frame.');
   return { view, known, warnings };
 }

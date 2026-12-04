@@ -19,9 +19,9 @@ export function grade(ms, view, hand) {
     const fmt = (/** @type {number} */ x) => (rule.unit === ' s' ? x.toFixed(2) : Math.round(x)) + rule.unit;
     const margin = rule.u + DEPTH_ERR * d;
     const r = { ...rule, ...m, conf: Math.round(100 * (d > DEPTH_MAX ? 0 : m.conf)) / 100, fmt, shown: rule.show(m.v), margin: `±${fmt(margin)}` };
-    if (isNaN(m.v)) return { ...r, status: 'na', shown: '—', tip: m.nograde || rule.na || `Couldn't see your ${rule.part} clearly. Keep your whole body in frame.` };
+    if (isNaN(m.v)) return { ...r, status: 'na', shown: '—', tip: m.nograde || rule.na || `Your ${rule.part} wasn't clear enough to read. Keep your whole body in frame.` };
     if (d > DEPTH_MAX) return { ...r, status: 'skip', tip: rule.plane === 'front'
-      ? "Not graded: from side-on the camera can't see your elbow drift sideways. Film from 45° in front of your shooting hand."
+      ? "Not graded: side-on, the camera can't see your elbow drift sideways. Film from 45° in front of your shooting hand."
       : 'Not graded: facing the camera, this movement runs straight at the lens. Film side-on or from 45°.' };
     if (r.conf < CONF_MIN) return { ...r, status: 'skip', tip: m.nograde || `Not graded: your ${rule.part} was hidden or blurry around this moment. Film from your ${hand}-hand side with your whole body in frame.` };
     const off = m.v > rule.hi ? m.v - rule.hi : m.v < rule.lo ? rule.lo - m.v : 0;
@@ -29,7 +29,7 @@ export function grade(ms, view, hand) {
     /** @type {import('./contracts.js').Side} */
     const side = m.v > rule.hi ? 'high' : 'low', gap = `${fmt(off)} outside the range`;
     // just outside the range but inside the margin: could be the camera, so it never reaches "Fix these first"
-    if (off <= margin) return { ...r, status: 'close', gap, tip: `Borderline: just outside the range, but within this clip's ${r.margin} margin of error, so it isn't counted. ${
+    if (off <= margin) return { ...r, status: 'close', gap, tip: `Borderline: just outside the range but inside this clip's ${r.margin} margin, so it isn't counted. ${
       rule.plane === 'front' ? 'Film more from the front' : rule.plane ? `Film side-on from your ${hand}-hand side` : 'Film another shot'} to settle it.` };
     // weight = impact × how many margins outside the range
     // a rule only misses on a side it has a tip for (lean is an acos, extension can't pass 180°, …)

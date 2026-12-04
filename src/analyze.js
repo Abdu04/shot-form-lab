@@ -34,11 +34,11 @@ function validate(frames, hand, dt) {
 export function analyze(frames, hand = 'right', dt = 1 / 30) {
   validate(frames, hand, dt);
   if (frames.length * dt < MIN_CLIP_S)
-    return { error: `This clip is only ${(frames.length * dt).toFixed(1)} s long, too short for a whole shot. Start filming just before the dip and keep going 1 s after the release.` };
+    return { error: `The clip is ${(frames.length * dt).toFixed(1)} s long, too short for a full shot. Start just before the dip and stop a second after the release.` };
   // a cut-off explains a failure better than the failure does, so it rides along with errors too
   const cut = framing(frames, hand), fail = (/** @type {string} */ error) => ({ error: [error, ...cut].join(' ') });
   if (frames.filter(f => f?.w).length < MIN_PERSON_FRAMES)
-    return fail("Couldn't find a person in enough frames. Keep your whole body in view and try again.");
+    return fail('No player found in enough frames. Keep your whole body in view, head to feet.');
 
   const K = track(frames), s = series(K, hand, dt);
   const found = findMoments(s, hand, dt);

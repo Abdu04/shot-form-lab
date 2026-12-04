@@ -62,13 +62,13 @@ test('timestamps keep rising across an aborted read and the next one', async () 
 
 test('a video that stops decoding fails after a few missed seeks, not one timeout per frame', async () => {
   calls = 0; const v = video(10, NEVER);
-  await assert.rejects(readFrames(v, marker, { tick: clock(), seekTimeoutMs: 5 }), e => e instanceof ClipError && /stopped loading frames/.test(e.message));
+  await assert.rejects(readFrames(v, marker, { tick: clock(), seekTimeoutMs: 5 }), e => e instanceof ClipError && /stopped loading partway/.test(e.message));
   assert.equal(v.seeks, MAX_MISSED_IN_ROW);
 });
 
 test('a decode error stops reading at once and says where', async () => {
   const v = video(10, NEVER); v.error = { code: 3 };
-  await assert.rejects(readFrames(v, marker, { tick: clock(), seekTimeoutMs: 5 }), e => e instanceof ClipError && /decoded past 0\.00 s/.test(e.message));
+  await assert.rejects(readFrames(v, marker, { tick: clock(), seekTimeoutMs: 5 }), e => e instanceof ClipError && /stops decoding at 0\.00 s/.test(e.message));
   assert.equal(v.seeks, 1);
 });
 
@@ -129,17 +129,17 @@ test('a play() that never settles does not hang the open', async () => {
 
 test('an unsupported codec gets a format message and the clip is released', async () => {
   const v = new FakeVideo({ load: 'error', error: 4 });
-  await assert.rejects(openVideo(v, clip()), e => e instanceof ClipError && /can't play this video's format/.test(e.message) && /Most Compatible/.test(e.message));
+  await assert.rejects(openVideo(v, clip()), e => e instanceof ClipError && /can't play its format/.test(e.message) && /Most Compatible/.test(e.message));
   assert.deepEqual([v.src, v.live], ['', []]);
 });
 
 test('a video whose picture can\'t be decoded (sound only) is a format error too', async () => {
-  await assert.rejects(openVideo(new FakeVideo({ width: 0, height: 0 }), clip()), e => /can't play this video's format/.test(e.message));
+  await assert.rejects(openVideo(new FakeVideo({ width: 0, height: 0 }), clip()), e => /can't play its format/.test(e.message));
 });
 
 test('a video that never loads times out with a readable error', async () => {
   const v = new FakeVideo({ load: 'never' });
-  await assert.rejects(openVideo(v, clip(), { timeoutMs: 20 }), e => e instanceof ClipError && /Couldn't open that video/.test(e.message));
+  await assert.rejects(openVideo(v, clip(), { timeoutMs: 20 }), e => e instanceof ClipError && /a \.mov or \.mp4/.test(e.message));
   assert.deepEqual([v.src, v.live], ['', []]);
 });
 
@@ -156,7 +156,7 @@ test('an unknown (Infinity) duration is found by seeking to the end', async () =
 });
 
 test('a duration that never resolves is an error, not a silent empty read', async () => {
-  await assert.rejects(openVideo(new FakeVideo({ duration: NaN }), clip()), e => e instanceof ClipError && /how long/.test(e.message));
+  await assert.rejects(openVideo(new FakeVideo({ duration: NaN }), clip()), e => e instanceof ClipError && /length couldn't be read/.test(e.message));
 });
 
 test('an aborted open rejects, releases the clip and leaves no listeners', async () => {

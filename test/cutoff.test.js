@@ -13,8 +13,8 @@ const shift = (frames, ids, dx, dy) => frames.map(f => (f.lm ? { ...f, lm: f.lm.
 
 test('a clip too short to hold a shot says so instead of blaming the framing', () => {
   const r = analyze(shot().slice(0, 8), 'right', DT);
-  assert.match(r.error, /only 0\.3 s long/);
-  assert.doesNotMatch(r.error, /find a person/);
+  assert.match(r.error, /0\.3 s long, too short/);
+  assert.doesNotMatch(r.error, /No player found/);
 });
 
 test('an upper-body close-up still grades the arm instead of crashing', () => {
@@ -24,7 +24,7 @@ test('an upper-body close-up still grades the arm instead of crashing', () => {
   assert.equal(get(r, 'setElbow').status, 'ok');
   assert.equal(get(r, 'knee').status, 'na');
   assert.equal(get(r, 'timing').status, 'na');
-  assert.ok(r.warnings.some(w => /hips and legs/.test(w)), r.warnings.join(' | '));
+  assert.ok(r.warnings.some(w => /Hips and legs/.test(w)), r.warnings.join(' | '));
   assert.ok(!r.warnings.some(w => /found from your knee angle/.test(w)), 'no knee fallback when the knees are hidden too');
 });
 
@@ -44,11 +44,11 @@ test('framing: the shooting hand leaving the top of the frame is reported', () =
   const frames = shift(shot(), [16, 20], 0, -0.9);
   assert.equal(framing(frames, 'left').length, 0, 'the guide hand is a different joint');
   const w = analyze(frames, 'right', DT).warnings;
-  assert.ok(w.some(x => /shooting hand went out of the top/.test(x)), w.join(' | '));
+  assert.ok(w.some(x => /hand left the top of the frame/.test(x)), w.join(' | '));
 });
 
 test('framing: feet below the frame and a body past the side edge are reported', () => {
-  assert.match(framing(shift(shot(), FEET, 0, 0.3), 'right').join(' '), /feet were cut off at the bottom/);
+  assert.match(framing(shift(shot(), FEET, 0, 0.3), 'right').join(' '), /Feet were cut off at the bottom/);
   assert.match(framing(shift(shot(), [...Array(33).keys()], 0.6, 0), 'right').join(' '), /side of the frame/);
 });
 
@@ -60,6 +60,6 @@ test('framing: a joint out of frame for a single frame is a glitch, not a cut-of
 test('a failed analysis carries the framing hint that explains it', () => {
   const still = shift(shot().slice(0, 1), [16, 20], 0, -0.9)[0];
   const r = analyze(Array.from({ length: 40 }, (_, i) => ({ ...still, t: i * DT })), 'right', DT);
-  assert.match(r.error, /^Couldn't find a shooting motion/);
-  assert.match(r.error, /shooting hand went out of the top/);
+  assert.match(r.error, /^The shooting arm never went from bent to straight/);
+  assert.match(r.error, /hand left the top of the frame/);
 });

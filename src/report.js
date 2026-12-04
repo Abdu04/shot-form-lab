@@ -1,5 +1,6 @@
 // @ts-check
 // Report rendering: results in, HTML / text out. Pure functions, so the page only decides where each piece goes.
+import { RULES } from './rules.js';
 
 /** @typedef {import('./contracts.js').Metric} Metric */
 /** @typedef {import('./contracts.js').Trend} Trend */
@@ -27,16 +28,17 @@ export const PHASES = /** @type {const} */ ([['dip', 'Dip'], ['set', 'Set point'
 export function reportNotes(r, sum, missedSeeks) {
   const { borderline: close, notGraded: skipped } = sum, missed = missedSeeks;
   return [...r.warnings,
-    ...(isNaN(r.view) ? [] : [`Camera angle: about ${r.view}° (90° is side-on, 0° is facing the camera).`]),
-    ...(close ? [`${close} measurement${close > 1 ? 's are' : ' is'} borderline: inside this camera angle's margin of error, so not counted.`] : []),
-    ...(skipped ? [`${skipped} of ${sum.total} measurements weren't graded because they couldn't be read reliably in this clip, so they don't count toward your fixes.`] : []),
+    ...(isNaN(r.view) ? [] : [`Filmed from about ${r.view}° (side-on is 90°).`]),
+    ...(close ? [`${close} borderline reading${close > 1 ? 's' : ''}, inside this angle's margin of error: not counted.`] : []),
+    ...(skipped ? [`${skipped} of ${sum.total} not graded: ${skipped > 1 ? 'they' : 'it'} couldn't be read reliably from this clip.`] : []),
     ...(missed ? [missedNote(missed)] : [])];
 }
 
 /** @param {number} n video frames whose seek timed out (n > 0) */
-export const missedNote = n => `${n} video frame${n > 1 ? 's' : ''} couldn't be read in time and ${n > 1 ? 'were' : 'was'} skipped.`;
+export const missedNote = n => `${n} frame${n > 1 ? 's were' : ' was'} skipped because the video was slow to load ${n > 1 ? 'them' : 'it'}.`;
 
-const showMoment = (/** @type {number} */ f) => (f >= 0 ? `<button class="btn" data-f="${f}">Show this moment</button>` : '');
+const showMoment = (/** @type {number} */ f) => (f >= 0 ? `<button class="btn sm" data-f="${f}">Show in video</button>` : '');
+const CHECK = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>';
 
 /**
  * "Fix these first": roots only, biggest first; the top two get the why and a drill like a coach would give.
@@ -46,7 +48,7 @@ const showMoment = (/** @type {number} */ f) => (f >= 0 ? `<button class="btn" d
  */
 export function renderFocus(focus, metrics) {
   const name = Object.fromEntries(metrics.map(m => [m.id, m.name]));
-  if (!focus.length) return '<li class="fx none">Nothing major stands out. Film five more shots and check you repeat this every time.</li>';
+  if (!focus.length) return `<li class="fx none">${CHECK}<span>Nothing to fix on this shot. Film five more to check it repeats.</span></li>`;
   return focus.slice(0, 3).map((m, i) => `<li class="fx" style="--i:${i}">
       <div class="fx-head"><b>${m.name}</b><span class="gap">${m.gap}</span></div>
       <p>${m.tip}</p>${i < 2 ? `<p class="more"><b>Why it matters:</b> ${m.why}</p><p class="more"><b>Drill:</b> ${m.drill}</p>` : ''}${
@@ -86,22 +88,65 @@ export function renderRows(metrics) {
       <span class="m-name">${m.name}</span><span class="st"><i></i>${CHIP[st]}</span>
       <span class="m-val">${num}${words ? `<small>${words}</small>` : ''}<span class="sr">, pro range ${m.target}</span></span>${rangeBar(m)}</summary>
       <div class="m-more"><p>${m.tip}</p><dl><div><dt>Pro range</dt><dd>${m.target}</dd></div>${
-        m.gap ? `<div><dt>Distance</dt><dd class="gap">${m.gap}</dd></div>` : ''}${
+        m.gap ? `<div><dt>Off by</dt><dd class="gap">${m.gap.replace(' outside the range', '')}</dd></div>` : ''}${
         st === 'na' ? '' : `<div><dt>Confidence</dt><dd>${Math.round(m.conf * 100)}%</dd></div><div><dt>Margin</dt><dd>${m.margin}</dd></div>`}</dl>
       ${showMoment(m.frame)}</div></details>`;
   }).join('');
 }
 
 /**
- * @param {number} count saved shots @param {string} [saveError] replaces the note when this shot couldn't be saved
+ * The line under "Across your shots".
+ * @param {number} count saved shots @param {boolean} here whether this shot is one of them (it can be left out)
+ * @param {string} [saveError] replaces the note when this shot couldn't be saved
  * @param {number} [dropped] old shots removed to make room for this one
  */
-export function historyNote(count, saveError, dropped = 0) {
+export function historyNote(count, here, saveError = '', dropped = 0) {
   if (saveError) return saveError;
-  if (dropped) return `${count} shot${count > 1 ? 's' : ''} saved on this device. Storage was nearly full, so the ${dropped} oldest were removed.`;
-  return count > 1
-    ? `${count} shots saved on this device. Each new clip adds one; clear them to start a new session.`
-    : 'Analyze a few more shots to see your averages, spread and trends here. Shots are saved on this device only.';
+  const shots = `${count} shot${count === 1 ? '' : 's'} on this device`;
+  const note = !count ? 'No saved shots.'
+    : here ? (count === 1 ? 'Saved on this device.' : `${shots}, including this one.`)
+    : `${shots}. This one isn't counted.`;
+  return dropped ? `${note} Storage was nearly full, so the ${dropped} oldest were removed.` : note;
+}
+
+/** Where the trends go, until there are two shots to compare. */
+export const TRENDS_EMPTY = `<div class="empty"><svg class="ghost" viewBox="0 0 96 32" aria-hidden="true">
+    <polyline points="4,22 26,14 48,19 70,9 92,15"/><circle cx="4" cy="22" r="2.5"/><circle cx="26" cy="14" r="2.5"/><circle cx="48" cy="19" r="2.5"/>
+    <circle cx="70" cy="9" r="2.5"/><circle cx="92" cy="15" r="2.5"/></svg>
+  <p><b>Trends start with your second shot.</b> Averages, consistency and how often you hit each range build here as you add shots.</p></div>`;
+
+const MARK = { ok: '✓', fix: '✗', close: '~', skip: '–', na: '–' };
+/**
+ * The report as plain text, to send to a coach or paste into notes.
+ * @param {Metric[]} metrics @param {Metric[]} focus from rank() @param {import('./contracts.js').Summary} sum
+ * @returns {string}
+ */
+export function shotSummary(metrics, focus, sum) {
+  const line = (/** @type {Metric} */ m) => (m.status === 'na' ? `${MARK.na} ${m.name}: not measured`
+    : `${MARK[m.status]} ${m.name}: ${m.shown} (pro ${m.target})${m.status === 'close' ? ', borderline' : m.status === 'skip' ? ', not graded' : ''}`);
+  return [`Shot Form Lab: ${sum.onTarget} of ${sum.graded} on target`, '',
+    ...(focus.length ? ['Fix first', ...focus.slice(0, 3).map((m, i) => `${i + 1}. ${m.name}: ${m.shown}, ${m.gap} (pro ${m.target})`)]
+      : ['Nothing to fix on this shot.']),
+    '', 'Every measurement', ...metrics.map(line)].join('\n');
+}
+
+const pad2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
+/** what a positive number means, where the sign carries the direction */
+const SIGN = /** @type {Partial<Record<import('./contracts.js').RuleId, string>>} */ ({ alignment: ', + = out', timing: ', + = after peak' });
+/**
+ * Saved shots as CSV, oldest first: local date and time, then each reading (blank where it wasn't graded). Starts with a
+ * byte-order mark so spreadsheet apps read the ° signs.
+ * @param {import('./contracts.js').Shot[]} shots @returns {string}
+ */
+export function shotsCsv(shots) {
+  const cell = (/** @type {string} */ v) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const head = ['Date', 'Time', ...RULES.map(r => `${r.name} (${r.unit.trim()}${SIGN[r.id] ?? ''})`)];
+  const rows = shots.map(s => {
+    const d = new Date(s.at);
+    return [`${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`, `${pad2(d.getHours())}:${pad2(d.getMinutes())}`,
+      ...RULES.map(r => { const v = s.v[r.id]; return Number.isFinite(v) ? String(v) : ''; })];
+  });
+  return `\uFEFF${[head, ...rows].map(r => r.map(cell).join(',')).join('\r\n')}\r\n`;
 }
 
 /** @param {Trend[]} trends @param {number} total saved shots, for the x axis @returns {string} a table */

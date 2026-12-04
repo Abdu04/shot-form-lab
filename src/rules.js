@@ -35,7 +35,7 @@ export const RULES = [
       low: "One-hand form shots from 1 m with the ball set above your forehead, where you can still just see it, never behind your head. 10 makes. Cue: 'see the ball, see the rim.'" },
     good: 'Nice L-shape at the set point.' },
   { id: 'alignment', name: 'Elbow alignment', impact: 3, lo: -20, hi: 20, u: 5, plane: 'front', unit: '°', part: 'shooting arm',
-    show: v => `${r0(Math.abs(v))}° ${v > 0 ? 'out' : 'in'}`, target: 'within 20°',
+    show: v => (r0(Math.abs(v)) ? `${r0(Math.abs(v))}° ${v > 0 ? 'out' : 'in'}` : '0°'), target: 'within 20°', // a straight line has no side
     high: 'Your elbow flares out. Keep it under the ball, pointing at the rim: wrist over elbow over foot.',
     low: 'Your wrist sits outside your elbow, so the ball drifts sideways. Stack the wrist straight over the elbow.',
     why: "Most left and right misses start here. If the elbow isn't under the ball, it leaves at an angle and your hand has to steer it back.",
