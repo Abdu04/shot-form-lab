@@ -60,8 +60,10 @@ export async function openVideo(video, file) {
  */
 export function seek(video, t, timeoutMs = SEEK_TIMEOUT_MS) {
   return new Promise(done => {
-    const timer = setTimeout(() => { video.onseeked = null; done(false); }, timeoutMs);
-    video.onseeked = () => { clearTimeout(timer); video.onseeked = null; done(true); };
+    const landed = () => { clearTimeout(timer); video.onseeked = null; done(true); };
+    // a newer seek may have replaced our handler (scrubbing): only clear it if it's still ours
+    const timer = setTimeout(() => { if (video.onseeked === landed) video.onseeked = null; done(false); }, timeoutMs);
+    video.onseeked = landed;
     video.currentTime = t;
   });
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderRows, renderFocus, sparkline, reportNotes, historyNote } from '../src/report.js';
+import { renderRows, renderFocus, sparkline, reportNotes, historyNote, missedNote } from '../src/report.js';
 import { grade, rank, summary } from '../src/scoring.js';
 import { trends } from '../src/history.js';
 import { analyze } from '../src/analyze.js';
@@ -27,6 +27,7 @@ test('sparkline labels every reading and colours the latest by the range', () =>
 
 test('notes report skipped frames; the history note shows a save error', () => {
   assert.ok(reportNotes(analyze(shot(), 'right', DT), summary(grade(ms(), 45, 'right')), 2).includes("2 video frames couldn't be read in time and were skipped."));
+  assert.equal(missedNote(1), "1 video frame couldn't be read in time and was skipped.");
   assert.equal(historyNote(5, 'E'), 'E');
   assert.ok(historyNote(1).startsWith('Analyze a few more shots'));
 });

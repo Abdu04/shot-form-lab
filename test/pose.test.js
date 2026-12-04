@@ -23,6 +23,14 @@ test('long clips are read up to MAX_SECONDS', async () => {
   assert.equal((await readFrames(video(20), marker, { clock: 0 })).frames.length, 450);
 });
 
+test('a superseded seek timing out leaves the newer seek alone', async () => {
+  const v = { onseeked: null, currentTime: 0 };
+  const a = seek(v, 1, 5), b = seek(v, 2, 200); // b replaces a before a's seek lands, as when scrubbing
+  assert.equal(await a, false);
+  v.onseeked?.(); // b lands after a's timer fired
+  assert.equal(await b, true);
+});
+
 test('seek resolves true when the seek lands and false on timeout', async () => {
   assert.equal(await seek(video(1), 0.5, 50), true);
   assert.equal(await seek(video(1, false), 0.5, 5), false);

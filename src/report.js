@@ -21,8 +21,11 @@ export function reportNotes(r, sum, missedSeeks) {
     ...(isNaN(r.view) ? [] : [`Camera angle: about ${r.view}° (90° is side-on, 0° is facing the camera).`]),
     ...(close ? [`${close} measurement${close > 1 ? 's are' : ' is'} borderline: inside this camera angle's margin of error, so not counted.`] : []),
     ...(skipped ? [`${skipped} of ${sum.total} measurements weren't graded because they couldn't be read reliably in this clip, so they don't count toward your fixes.`] : []),
-    ...(missed ? [`${missed} video frame${missed > 1 ? 's' : ''} couldn't be read in time and ${missed > 1 ? 'were' : 'was'} skipped.`] : [])];
+    ...(missed ? [missedNote(missed)] : [])];
 }
+
+/** @param {number} n video frames whose seek timed out (n > 0) */
+export const missedNote = n => `${n} video frame${n > 1 ? 's' : ''} couldn't be read in time and ${n > 1 ? 'were' : 'was'} skipped.`;
 
 /**
  * "Fix these first": roots only, biggest first; the top two get the why and a drill like a coach would give.

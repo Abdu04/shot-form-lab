@@ -4,7 +4,7 @@ import { analyze } from './analyze.js';
 import { loadLandmarker, openVideo, seek, readFrames, STEP, MAX_SECONDS } from './pose.js';
 import { loadShots, saveShot, clearShots, trends } from './history.js';
 import { summary } from './scoring.js';
-import { reportNotes, renderFocus, renderRows, historyNote, renderTrends } from './report.js';
+import { reportNotes, renderFocus, renderRows, historyNote, renderTrends, missedNote } from './report.js';
 import { drawPose } from './overlay.js';
 
 /** @typedef {'dip' | 'set' | 'release' | 'snap'} Key the phase buttons' data-k values */
@@ -54,7 +54,8 @@ function history(r, error = '') {
 
 /** @param {import('./contracts.js').Result} r */
 function show(r) {
-  if ('error' in r) { res = null; say(r.error); $('report').hidden = $('nav').hidden = true; return; }
+  // skipped frames may be why it failed (slow seeks on older phones), so say so here too
+  if ('error' in r) { res = null; say(missed ? `${r.error} ${missedNote(missed)}` : r.error); $('report').hidden = $('nav').hidden = true; return; }
   res = r;
   const sum = summary(r.metrics), warn = reportNotes(r, sum, missed);
   $('warn').textContent = warn.join(' ');
