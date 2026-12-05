@@ -60,6 +60,7 @@ export function removeShot(storage, at) {
 
 export const BACKUP_ERROR = "This file isn't a Shot Form Lab backup.";
 export const RESTORE_SAVE_ERROR = "Couldn't restore: storage on this device is full or blocked.";
+export const BACKUP_MAX_BYTES = 1_000_000; // 50 shots are about 20 KB: anything this big is the wrong file, so it isn't read
 
 /** A backup file's text: what it is, its format version, when it was made, and the shots. @param {Shot[]} shots @param {Date} now */
 export const backupJson = (shots, now) => JSON.stringify({ app: 'shot-form-lab', version: 1, exported: now.toISOString(), shots });

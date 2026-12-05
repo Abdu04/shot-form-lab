@@ -5,7 +5,7 @@
 import { analyze } from './analyze.js';
 import { loadLandmarker, openVideo, releaseVideo, seek, readFrames, clock, fitWithin, frameGrabber, visibleGate, isAbort, ClipError,
   TrackingError, STEP, MAX_SECONDS, FRAME_MAX_SIDE, frameCount } from './pose.js';
-import { loadShots, saveShot, removeShot, clearShots, trends, backupJson, restoreShots } from './history.js';
+import { loadShots, saveShot, removeShot, clearShots, trends, backupJson, restoreShots, BACKUP_ERROR, BACKUP_MAX_BYTES } from './history.js';
 import { iosSafari, persistOnce } from './device.js';
 import { summary } from './scoring.js';
 import { reportNotes, renderFocus, renderRows, historyNote, renderTrends, missedNote, renderTimeline, PHASES, TRENDS_EMPTY, shotSummary,
@@ -384,8 +384,10 @@ $('restore').onclick = restoreLandBtn.onclick = () => $('restoreFile').click();
 $('restoreFile').onchange = async () => {
   const input = $('restoreFile'), f = input.files?.[0];
   if (!f) return;
-  const r = restoreShots(store, await f.text());
   input.value = ''; // the same file can be picked again
+  /** @type {ReturnType<typeof restoreShots>} */
+  let r = { ok: false, error: BACKUP_ERROR }; // too big to be a backup (a video picked by mistake), or unreadable
+  if (f.size <= BACKUP_MAX_BYTES) try { r = restoreShots(store, await f.text()); } catch {}
   const msg = 'error' in r ? r.error : r.added ? `Restored ${r.added} shot${r.added === 1 ? '' : 's'}.` : 'Nothing new: those shots are already here.';
   $('announce').textContent = msg;
   if (res) { history(res); $('histNote').textContent = `${msg} ${$('histNote').textContent}`; return; }

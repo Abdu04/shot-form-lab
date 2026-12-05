@@ -81,6 +81,17 @@ test('a file that is not a backup is refused and changes nothing', async () => {
   await ctx.close();
 });
 
+test('a file far bigger than any backup is refused without being read', async () => {
+  const { page, ctx, errors } = await openPage(browser);
+  await analyzeClip(page);
+  const big = Buffer.from(JSON.stringify({ app: 'shot-form-lab', version: 1, shots: SHOTS, pad: 'x'.repeat(2_000_000) }));
+  await page.setInputFiles('#restoreFile', { name: 'clip.json', mimeType: 'application/json', buffer: big });
+  await page.waitForFunction(() => /isn't a Shot Form Lab backup/.test(document.getElementById('histNote')?.textContent ?? ''));
+  assert.equal(await stored(page), 1, 'nothing added');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('with nothing saved, Restore is the only history action offered', async () => {
   const { page, ctx } = await openPage(browser);
   await analyzeClip(page);
