@@ -11,10 +11,12 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 
 /**
  * @param {import('playwright').Browser} browser
- * @param {{ width?: number, height?: number, phone?: boolean, userAgent?: string, fake?: object, init?: [Function, unknown] }} [o]
- *   fake = window.__fake for the stand-in engine; init = an extra init script and its argument, run before the page's own
+ * @param {{ width?: number, height?: number, phone?: boolean, userAgent?: string, fake?: object, init?: [Function, unknown],
+ *   gate?: (path: string) => Promise<void> | void }} [o]
+ *   fake = window.__fake for the stand-in engine; init = an extra init script and its argument, run before the page's own;
+ *   gate = awaited before a file is served (hold the model download to see the loading state)
  */
-export async function openPage(browser, { width = 1440, height = 900, phone = false, userAgent, fake = {}, init } = {}) {
+export async function openPage(browser, { width = 1440, height = 900, phone = false, userAgent, fake = {}, init, gate } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: phone ? 3 : 2, isMobile: phone, hasTouch: phone,
     userAgent, acceptDownloads: true, ignoreHTTPSErrors: true });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ORIGIN });
@@ -26,7 +28,9 @@ export async function openPage(browser, { width = 1440, height = 900, phone = fa
   await page.route('**/*', async r => {
     const url = new URL(r.request().url());
     if (url.origin !== ORIGIN) return r.abort(); // the page must not reach another site
-    const f = decodeURIComponent(url.pathname), file = f === '/vendor/vision_bundle.mjs' ? path.join(import.meta.dirname, 'fake-engine.mjs') : path.join(ROOT, f);
+    const f = decodeURIComponent(url.pathname);
+    await gate?.(f);
+    const file = f === '/vendor/vision_bundle.mjs' ? path.join(import.meta.dirname, 'fake-engine.mjs') : path.join(ROOT, f);
     try { await r.fulfill({ body: await readFile(file), contentType: TYPES[/** @type {keyof TYPES} */ (path.extname(file))] ?? 'application/octet-stream' }); }
     catch { await r.fulfill({ status: 404 }); }
   });

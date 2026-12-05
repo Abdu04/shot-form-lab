@@ -1,1 +1,13 @@
-{"private":true,"type":"module","devDependencies":{"playwright":"1.63.0","typescript":"6.0.2"}}
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc --noEmit --allowJs --skipLibCheck --strict false --target es2022 --module es2022 --moduleResolution bundler --lib es2023,dom src/*.js",
+    "e2e": "node --test --test-concurrency=1 e2e/*.e2e.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0",
+    "typescript": "6.0.2"
+  }
+}
