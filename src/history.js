@@ -58,6 +58,30 @@ export function removeShot(storage, at) {
   try { storage.setItem(STORAGE_KEY, JSON.stringify(loadShots(storage).filter(s => s.at !== at))); return true; } catch { return false; }
 }
 
+export const BACKUP_ERROR = "This file isn't a Shot Form Lab backup.";
+export const RESTORE_SAVE_ERROR = "Couldn't restore: storage on this device is full or blocked.";
+
+/** A backup file's text: what it is, its format version, when it was made, and the shots. @param {Shot[]} shots @param {Date} now */
+export const backupJson = (shots, now) => JSON.stringify({ app: 'shot-form-lab', version: 1, exported: now.toISOString(), shots });
+
+/**
+ * Merges a backup into this device's shots. A shot that's already here keeps its stored readings, so restoring the
+ * same file twice adds nothing; entries the storage parser wouldn't keep are dropped. Only the newest MAX_SHOTS stay.
+ * @param {Pick<Storage, 'getItem' | 'setItem'>} storage
+ * @param {string} text the file's contents
+ * @returns {{ ok: true, added: number, total: number } | { ok: false, error: string }}
+ */
+export function restoreShots(storage, text) {
+  let data;
+  try { data = JSON.parse(text); } catch { return { ok: false, error: BACKUP_ERROR }; }
+  if (!data || data.app !== 'shot-form-lab' || !Array.isArray(data.shots)) return { ok: false, error: BACKUP_ERROR };
+  const here = loadShots(storage), have = new Set(here.map(s => s.at));
+  const fresh = parseShots(JSON.stringify(data.shots)).filter(s => !have.has(s.at));
+  const all = [...here, ...fresh].sort((a, b) => a.at - b.at).slice(-MAX_SHOTS);
+  try { storage.setItem(STORAGE_KEY, JSON.stringify(all)); } catch { return { ok: false, error: RESTORE_SAVE_ERROR }; }
+  return { ok: true, added: all.filter(s => !have.has(s.at)).length, total: all.length };
+}
+
 /** @param {Pick<Storage, 'removeItem'>} storage @returns {boolean} false if storage refused */
 export function clearShots(storage) {
   try { storage.removeItem(STORAGE_KEY); return true; } catch { return false; }

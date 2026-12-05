@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShots, loadShots, saveShot, removeShot, clearShots, trends } from '../src/history.js';
+import { parseShots, loadShots, saveShot, removeShot, clearShots, trends, backupJson, restoreShots, BACKUP_ERROR, RESTORE_SAVE_ERROR, STORAGE_KEY } from '../src/history.js';
 import { grade } from '../src/scoring.js';
 import { ms } from './fixtures/readings.js';
 
@@ -69,4 +69,60 @@ test('one shot can be left out of the trends and put back', () => {
   saveShot(storage, 2, metrics);
   assert.deepEqual(loadShots(storage).map(s => s.at), [1, 3, 2], 'put back as the newest');
   assert.equal(removeShot({ getItem: () => null, setItem: () => { throw new Error('blocked'); } }, 1), false);
+});
+
+const shotsAt = (/** @type {number[]} */ ats) => ats.map(at => ({ at, v: { knee: 100 + (at % 30) } }));
+const backupOf = (/** @type {any[]} */ shots) => JSON.stringify({ app: 'shot-form-lab', version: 1, exported: '2026-12-05T10:00:00.000Z', shots });
+
+test('a backup file carries the app, a version, when it was made, and the shots', () => {
+  const shots = shotsAt([1, 2]), d = new Date(Date.UTC(2026, 11, 5, 10));
+  assert.deepEqual(JSON.parse(backupJson(shots, d)), { app: 'shot-form-lab', version: 1, exported: d.toISOString(), shots });
+});
+
+test('restoring into an empty device adds every shot', () => {
+  const st = fakeStorage();
+  assert.deepEqual(restoreShots(st, backupOf(shotsAt([1, 2, 3]))), { ok: true, added: 3, total: 3 });
+  assert.deepEqual(loadShots(st).map(s => s.at), [1, 2, 3]);
+});
+
+test('a shot already on the device keeps its stored readings, and restoring twice adds nothing', () => {
+  const st = fakeStorage();
+  st.setItem(STORAGE_KEY, JSON.stringify([{ at: 2, v: { knee: 111 } }]));
+  const file = backupOf([{ at: 1, v: { knee: 120 } }, { at: 2, v: { knee: 130 } }]);
+  assert.deepEqual(restoreShots(st, file), { ok: true, added: 1, total: 2 });
+  assert.equal(loadShots(st).find(s => s.at === 2)?.v.knee, 111);
+  assert.deepEqual(restoreShots(st, file), { ok: true, added: 0, total: 2 });
+});
+
+test('junk entries in a backup are dropped and the valid shots kept', () => {
+  const st = fakeStorage();
+  const r = restoreShots(st, backupOf([{ v: { knee: 120 } }, { at: 5, v: { knee: 'x', nope: 3, setElbow: 88 } }, null, { at: 'soon', v: {} }]));
+  assert.deepEqual(r, { ok: true, added: 1, total: 1 });
+  assert.deepEqual(loadShots(st), [{ at: 5, v: { setElbow: 88 } }]);
+});
+
+test('a file that is not a backup is refused with a plain message', () => {
+  for (const text of ['not json', '{}', JSON.stringify({ app: 'other', version: 1, shots: [] }), JSON.stringify({ app: 'shot-form-lab', version: 1, shots: {} }), JSON.stringify([{ at: 1, v: {} }])])
+    assert.deepEqual(restoreShots(fakeStorage(), text), { ok: false, error: BACKUP_ERROR }, text);
+  assert.equal(BACKUP_ERROR, "This file isn't a Shot Form Lab backup.");
+});
+
+test('a restore keeps the newest 50 shots, in time order', () => {
+  const st = fakeStorage();
+  st.setItem(STORAGE_KEY, JSON.stringify(shotsAt(Array.from({ length: 40 }, (_, i) => 100 + i * 2))));
+  const r = restoreShots(st, backupOf(shotsAt(Array.from({ length: 30 }, (_, i) => 101 + i * 2))));
+  assert.deepEqual(r, { ok: true, added: 20, total: 50 }, 'only restored shots that survive the cap count as added');
+  const ats = loadShots(st).map(s => s.at);
+  assert.equal(ats.length, 50);
+  assert.deepEqual(ats, [...ats].sort((a, b) => a - b));
+  assert.equal(ats.at(-1), 178, 'the newest kept');
+  assert.equal(ats[0], 120, 'the 20 oldest dropped');
+});
+
+test('when storage refuses the restore, the device keeps what it had', () => {
+  const before = JSON.stringify(shotsAt([7]));
+  const st = { getItem: () => before, setItem() { throw new Error('QuotaExceededError'); } };
+  assert.deepEqual(restoreShots(st, backupOf(shotsAt([1, 2]))), { ok: false, error: RESTORE_SAVE_ERROR });
+  assert.equal(RESTORE_SAVE_ERROR, "Couldn't restore: storage on this device is full or blocked.");
+  assert.equal(st.getItem(), before);
 });
