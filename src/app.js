@@ -5,7 +5,8 @@
 import { analyze } from './analyze.js';
 import { loadLandmarker, openVideo, releaseVideo, seek, readFrames, clock, fitWithin, frameGrabber, visibleGate, isAbort, ClipError,
   TrackingError, STEP, MAX_SECONDS, FRAME_MAX_SIDE, frameCount } from './pose.js';
-import { loadShots, saveShot, removeShot, clearShots, trends } from './history.js';
+import { loadShots, saveShot, removeShot, clearShots, trends, backupJson, restoreShots } from './history.js';
+import { iosSafari, persistOnce } from './device.js';
 import { summary } from './scoring.js';
 import { reportNotes, renderFocus, renderRows, historyNote, renderTrends, missedNote, renderTimeline, PHASES, TRENDS_EMPTY, shotSummary,
   shotsCsv, INK } from './report.js';
@@ -125,14 +126,27 @@ function step(d) {
 
 // Chrome throws on merely reading window.localStorage when site data is blocked; history.js then reports the failed save
 const store = (() => { try { return localStorage; } catch { const no = () => { throw new Error('storage blocked'); }; return { getItem: () => null, setItem: no, removeItem: no }; } })();
+// Safari on iPhone/iPad can clear a site's storage after 7 days away; on the Home Screen it doesn't. Tell those visitors once.
+const ios = iosSafari({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints,
+  standalone: /** @type {any} */ (navigator).standalone === true || matchMedia('(display-mode: standalone)').matches });
+const TIP_DONE = 'shotFormLab.homeTipDone'; // localStorage is shared by every page on this origin, so the key says whose it is
+const tipDone = () => { try { return store.getItem(TIP_DONE) === '1'; } catch { return false; } };
+let persistAsked = false;
+
 /** @param {NonNullable<typeof res>} r @param {string} [error] @param {number} [dropped] */
 function history(r, error = '', dropped = 0) {
   const shots = loadShots(store), here = shots.some(s => s.at === clipAt);
+  // once someone is tracking trends (a second saved shot), ask the browser not to clear storage under pressure
+  if (shots.length > 1 && !persistAsked) { persistAsked = true; persistOnce(navigator.storage); }
   $('histNote').textContent = historyNote(shots.length, here, error, dropped);
   $('trend').innerHTML = shots.length > 1 ? renderTrends(trends(shots, r.metrics), shots.length) : TRENDS_EMPTY;
   $('keep').hidden = !!error;
   $('keep').textContent = here ? 'Leave this shot out' : 'Count this shot';
-  $('histActs').hidden = !shots.length;
+  // with nothing saved there's nothing to back up, export or clear, but a backup can still be restored
+  for (const id of ['backup', 'exportCsv', 'clear']) $(id).hidden = !shots.length;
+  $('histActs').hidden = false;
+  $('homeTip').hidden = !(ios && shots.length && !tipDone());
+  $('restoreLand').hidden = shots.length > 0;
   $('confirm').hidden = true;
 }
 
@@ -360,6 +374,32 @@ $('saveFrame').onclick = async () => {
   if (blob) { download(blob, imageName()); flash($('saveFrame'), 'Saved'); }
 };
 $('exportCsv').onclick = () => download(new Blob([shotsCsv(loadShots(store))], { type: 'text/csv;charset=utf-8' }), `shot-form-lab-shots-${today()}.csv`);
+$('backup').onclick = () => {
+  download(new Blob([backupJson(loadShots(store), new Date())], { type: 'application/json' }), `shot-form-lab-backup-${today()}.json`);
+  flash($('backup'), 'Saved');
+};
+// both Restore buttons (the report's, and the landing page's for a new device) open the same file picker
+const restoreLandBtn = $('restoreLand').querySelector('button');
+$('restore').onclick = restoreLandBtn.onclick = () => $('restoreFile').click();
+$('restoreFile').onchange = async () => {
+  const input = $('restoreFile'), f = input.files?.[0];
+  if (!f) return;
+  const r = restoreShots(store, await f.text());
+  input.value = ''; // the same file can be picked again
+  const msg = 'error' in r ? r.error : r.added ? `Restored ${r.added} shot${r.added === 1 ? '' : 's'}.` : 'Nothing new: those shots are already here.';
+  $('announce').textContent = msg;
+  if (res) { history(res); $('histNote').textContent = `${msg} ${$('histNote').textContent}`; return; }
+  // the landing page: no report yet, so say where the shots will show up
+  const added = 'added' in r && r.added > 0;
+  $('restoreLandMsg').textContent = added ? `${msg} They'll show in your trends after your next shot.` : msg;
+  restoreLandBtn.hidden = added;
+  restoreLandBtn.textContent = 'error' in r ? 'Choose another file' : 'Restore a backup';
+};
+$('homeTipOk').onclick = () => {
+  try { store.setItem(TIP_DONE, '1'); } catch {} // blocked storage: it just shows again next time
+  $('homeTip').hidden = true;
+  $('keep').focus();
+};
 // a bad take shouldn't skew the averages: take this shot out, or put it back
 $('keep').onclick = () => {
   if (!res) return;
@@ -397,4 +437,5 @@ function start(again = false) {
         : delegate === 'CPU' ? 'Choose a clip of one jump shot. No graphics acceleration here, so tracking is slower.' : 'Choose a clip of one jump shot.' });
     }, e => { console.error(e); say("Couldn't load the pose engine", { detail: 'Check your connection, then reload the page.', tone: 'err' }); });
 }
+$('restoreLand').hidden = loadShots(store).length > 0;
 start();
