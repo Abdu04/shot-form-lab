@@ -59,14 +59,17 @@ follow-up). Analysing several shots in one clip. Tracking more than 3 people.
   (visibility ≥ 0.5) and it stands at least 8% of the frame tall; a track whose median height is under 40% of the
   tallest track's is background.
 - **Linking:** greedy matching on distance from where the track was heading, in body heights, plus a size-change
-  penalty; a track survives 0.5 s unseen. The chosen track is stitched to a later or earlier track (no overlap in
-  time, within 1 s, close to where it left off).
+  penalty; a track survives 0.5 s unseen. The chosen track is stitched to a later or earlier track (within 1 s,
+  close to where it left off; up to 3 frames of overlap in the same place, where the detector listed the shooter
+  twice, the chosen track's pose winning).
 - **Scoring:** shot (set point then release, either arm) dominates; ball held with both hands next; then how much
   of the clip the track covers, its size and how well it was seen. One plausible person: no scoring, no note.
 - **Hand:** the shot cue looks at both arms (a wrong hand setting shouldn't lose the shooter); grading still uses
   the user's hand.
 - **Live preview while tracking:** follows the person nearest the one drawn last frame.
-- **Switching player** re-grades and replaces the saved shot, as switching hands already does.
+- **Switching player** re-grades and replaces the saved shot, as switching hands already does. If the player picked
+  can't be analysed, the one before stays. If the automatic pick can't be analysed and several players were in
+  view, the scrubber and Change player stay up (no report) so the shooter can be picked by hand.
 - **Look of the picker:** the viewfinder corner brackets from the empty stage, amber around the tracked player,
   chalk around the others, each with a small tag; the rest of the stage dims a little. Copy: "Change player",
   "Tap the player who shot", "Tracking", "Track this player".

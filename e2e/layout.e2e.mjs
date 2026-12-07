@@ -9,7 +9,7 @@ import { openPage, ready, analyzeClip, seed, SHOTS, CLIP } from './serve.mjs';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
 /** [width, height, touch] */
 const VIEWS = [[320, 640, true], [390, 844, true], [600, 900, true], [768, 1024, true], [1280, 800, false], [1920, 1080, false]];
-const STATES = ['loading', 'ready', 'tracking', 'first', 'history', 'error'];
+const STATES = ['loading', 'ready', 'tracking', 'first', 'history', 'error', 'crowd'];
 const DIR = process.env.E2E_SCREENSHOTS;
 
 /** Everything visibly wrong with the page as it stands, as readable lines. @param {import('playwright').Page} page */
@@ -55,7 +55,7 @@ for (const [w, h, touch] of VIEWS) {
       const held = new Promise(r => { release = () => r(undefined); });
       const { page, ctx, errors } = await openPage(browser, {
         width: w, height: h, phone: touch, userAgent: touch ? IPHONE : undefined,
-        fake: state === 'tracking' ? { delay: 90 } : state === 'error' ? { none: true } : {},
+        fake: state === 'tracking' ? { delay: 90 } : state === 'error' ? { none: true } : state === 'crowd' ? { crowd: 'bystander' } : {},
         init: state === 'history' ? seed(SHOTS) : undefined,
         gate: f => (state === 'loading' && f.endsWith('.task') ? held : undefined),
       });
@@ -86,6 +86,22 @@ for (const [w, h, touch] of VIEWS) {
           await page.locator('.m summary').first().click();
           await page.locator('#guide summary').click();
           await check('history-open');
+        }
+        if (state === 'crowd') { // choosing who to track: the bar and the boxes stay inside the picture's frame
+          await page.click('#switchPlayer');
+          await check('picking');
+          for (const issue of await page.evaluate(() => {
+            const st = /** @type {Element} */ (document.getElementById('stage')).getBoundingClientRect(), out = [];
+            const bar = /** @type {HTMLElement} */ (document.querySelector('.pick-bar'));
+            if (bar.scrollWidth > bar.clientWidth + 1) out.push(`pick bar wider than the stage (${bar.scrollWidth} > ${bar.clientWidth})`);
+            for (const el of [...document.querySelectorAll('#pickBoxes .cand, #pickBoxes .cand > span, #pickCancel')]) {
+              const r = el.getBoundingClientRect();
+              if (r.left < st.left - 0.5 || r.right > st.right + 0.5 || r.top < st.top - 0.5 || r.bottom > st.bottom + 0.5) out.push(`outside the stage: ${el.className || el.id} "${el.textContent}"`);
+            }
+            const barR = bar.getBoundingClientRect();
+            for (const el of document.querySelectorAll('#pickBoxes .cand > span')) if (el.getBoundingClientRect().top < barR.bottom - 0.5) out.push(`tag under the bar: "${el.textContent}"`);
+            return out;
+          })) found.push(`picking: ${issue}`);
         }
       }
       for (const e of errors) found.push(`${state}: page error: ${e}`);

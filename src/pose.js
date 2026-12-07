@@ -12,6 +12,9 @@ export const PLAY_GRACE_MS = 1000; // iOS decodes only after play(); wait this l
 export const MAX_MISSED_IN_ROW = 5; // this many seeks in a row timing out means the decoder has stopped, not a slow frame
 export const FRAME_MAX_SIDE = 1280; // frames are scaled to this for tracking and the overlay: 4K costs 9× the work, gains nothing
 export const MODEL_BYTES_ESTIMATE = 9.4 * 1048576; // for the progress bar when the server sends no content-length
+// everyone up to this many is tracked, so the shooter can be told apart from a defender or a bystander (target.js);
+// each extra person costs another pass of the pose model on the frames they're in
+export const MAX_PEOPLE = 3;
 
 /** A problem with the clip itself. The page heads it "Couldn't read this video"; the message says why and what to do.
  * Anything else thrown here is a bug. */
@@ -52,7 +55,7 @@ export function fitWithin(w, h, max) {
   return { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) };
 }
 
-/** @typedef {import('./contracts.js').Frame} Frame */
+/** @typedef {import('./contracts.js').RawFrame} RawFrame */
 /** What seeking needs of a video element (tests pass plain objects). @typedef {{ currentTime: number, onseeked: ((ev: any) => any) | null }} Seekable */
 /** @typedef {import('./contracts.js').Landmark} Landmark */
 
@@ -77,7 +80,7 @@ export async function loadLandmarker(onProgress) {
   const fileset = { wasmLoaderPath: new URL('../vendor/vision_wasm_internal.js', import.meta.url).href,
     wasmBinaryPath: new URL('../vendor/vision_wasm_internal.wasm', import.meta.url).href };
   /** @param {'GPU' | 'CPU'} delegate */
-  const make = delegate => PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetBuffer: buf, delegate }, runningMode: 'VIDEO', numPoses: 1 });
+  const make = delegate => PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetBuffer: buf, delegate }, runningMode: 'VIDEO', numPoses: MAX_PEOPLE });
   try { return { landmarker: await make('GPU'), delegate: 'GPU' }; } catch { return { landmarker: await make('CPU'), delegate: 'CPU' }; }
 }
 
@@ -227,16 +230,17 @@ export function frameGrabber(canvas) {
  * @template V
  * @param {V & Seekable & { duration: number, error: { code: number } | null }} video
  * @param {{ detectForVideo(img: any, ms: number): { landmarks: Landmark[][], worldLandmarks: Landmark[][] } }} landmarker
- * @param {{ tick: () => number, signal?: AbortSignal, onFrame?: (i: number, f: Frame) => void, seekTimeoutMs?: number,
+ * @param {{ tick: () => number, signal?: AbortSignal, onFrame?: (i: number, f: RawFrame) => void, seekTimeoutMs?: number,
  *   ready?: (signal: AbortSignal) => Promise<boolean>, source?: (video: V) => unknown }} opts tick: the landmarker's
  *   timestamps (see clock); ready: see visibleGate; source: what to detect on (default the video)
- * @returns {Promise<{ frames: Frame[], missedSeeks: number }>} rejects with a ClipError when the video stops decoding,
+ * @returns {Promise<{ frames: RawFrame[], missedSeeks: number }>} everyone found in each frame, in the landmarker's
+ *   order; rejects with a ClipError when the video stops decoding,
  *   a TrackingError when the landmarker throws, or an AbortError
  */
 export async function readFrames(video, landmarker, { tick, signal, onFrame, seekTimeoutMs = SEEK_TIMEOUT_MS, ready, source = v => v }) {
   const n = frameCount(video.duration);
   const live = signal ?? new AbortController().signal;
-  /** @type {Frame[]} */
+  /** @type {RawFrame[]} */
   const frames = [];
   let missedSeeks = 0, inRow = 0;
   for (let i = 0; i < n; ) {
@@ -245,13 +249,13 @@ export async function readFrames(video, landmarker, { tick, signal, onFrame, see
     stop(signal);
     const landed = await seek(video, t, seekTimeoutMs, signal);
     stop(signal);
-    /** @type {Frame} */
+    /** @type {RawFrame} */
     let f = { t, missed: 'seek' };
     if (landed) {
       inRow = 0;
       let p;
       try { p = landmarker.detectForVideo(source(video), tick()); } catch (e) { throw new TrackingError(e); }
-      f = p.landmarks[0] ? { t, lm: p.landmarks[0], w: p.worldLandmarks[0] } : { t };
+      f = { t, people: p.landmarks.map((lm, k) => ({ lm, w: p.worldLandmarks[k] })).filter(q => q.w) };
     } else {
       if (video.error) throw new ClipError(`It stops decoding at ${t.toFixed(2)} s and may be damaged. Save it again from your camera app, or open this page on the phone that filmed it.`);
       if (await ready?.(live)) continue; // the page was hidden: try this frame again

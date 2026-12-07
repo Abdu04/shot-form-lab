@@ -8,9 +8,10 @@ import { loadLandmarker, openVideo, releaseVideo, seek, readFrames, clock, fitWi
 import { loadShots, saveShot, removeShot, clearShots, trends, backupJson, restoreShots, BACKUP_ERROR, BACKUP_MAX_BYTES } from './history.js';
 import { iosSafari, persistOnce } from './device.js';
 import { summary } from './scoring.js';
-import { reportNotes, renderFocus, renderRows, historyNote, renderTrends, missedNote, renderTimeline, PHASES, TRENDS_EMPTY, shotSummary,
+import { crowdNote, reportNotes, renderFocus, renderRows, historyNote, renderTrends, missedNote, renderTimeline, PHASES, TRENDS_EMPTY, shotSummary,
   shotsCsv, INK } from './report.js';
 import { drawPose } from './overlay.js';
+import { link, choose, follow, personAt, boxesAt } from './target.js';
 
 /** @typedef {'dip' | 'set' | 'release' | 'snap'} Key the phase buttons' data-k values */
 /** @typedef {Awaited<ReturnType<typeof loadLandmarker>>['landmarker']} Landmarker */
@@ -25,8 +26,17 @@ const PLAYHEAD_HALF = 7; // px: the playhead's half-width; the timeline plot is 
 const tick = clock(), grab = frameGrabber(document.createElement('canvas')), ready = visibleGate(document);
 /** @type {Landmarker | undefined} */
 let pose;
-/** @type {import('./contracts.js').Frame[]} */
+/** @type {import('./contracts.js').Frame[]} the tracked player's poses, one per frame: what's analysed and drawn */
 let frames = [];
+/** @type {import('./contracts.js').RawFrame[]} everyone found in each frame, kept so the player can be changed */
+let raw = [];
+/** @type {import('./target.js').Linked | null} everyone, linked into tracks across the clip */
+let crowd = null;
+/** @type {import('./target.js').Selection | null} who's tracked, and why */
+let sel = null;
+let picking = false;
+// ?debug in the address: every tracked person boxed with their track number and score, and the scores in the console
+const debug = new URLSearchParams(location.search).has('debug');
 /** @type {Extract<import('./contracts.js').Result, { metrics: unknown }> | null} the last successful analysis */
 let res = null;
 /** @type {import('./contracts.js').Hand} */
@@ -95,6 +105,7 @@ function label(i) {
   $('atElbow').textContent = deg(res?.elbow[i]);
   $('atKnee').textContent = deg(res?.knee[i]);
   $('atPhase').textContent = document.querySelector('.keys .on')?.textContent ?? '';
+  boxes();
 }
 
 // Scrubbing asks for frames faster than a video can seek: one seek runs at a time, always toward the latest frame asked
@@ -163,13 +174,22 @@ function show(r) {
   // skipped frames may be why it failed (slow seeks on older phones), so say so here too
   $('pending').hidden = true;
   if ('error' in r) {
-    res = null; $('report').hidden = $('nav').hidden = true;
-    say("Couldn't analyze this shot", { detail: missed ? `${r.error} ${missedNote(missed)}` : r.error, tone: 'err' });
+    res = null; $('report').hidden = true;
+    // several players and none of them analysable: keep the frames and the scrubber so the shooter can be picked by hand
+    const pickable = !!sel && sel.players > 1 && frames.length > 0;
+    $('nav').hidden = $('switchPlayer').hidden = !pickable;
+    if (pickable) {
+      $('tl').innerHTML = '';
+      /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('[data-k]')).forEach(b => { b.disabled = true; });
+      scrub.max = frames.length - 1;
+    }
+    const crowded = pickable ? ` ${sel?.players} players were in view: use Change player to pick the shooter.` : '';
+    say("Couldn't analyze this shot", { detail: `${r.error}${crowded}${missed ? ` ${missedNote(missed)}` : ''}`, tone: 'err' });
     $('guide').open = true; // most failures are about filming: put the tips in view
     return;
   }
   res = r;
-  const sum = summary(r.metrics), warn = reportNotes(r, sum, missed);
+  const sum = summary(r.metrics), warn = [...crowdNote(sel), ...reportNotes(r, sum, missed)];
   $('warn').replaceChildren(...warn.map(text => Object.assign(document.createElement('li'), { textContent: text })));
   $('warn').hidden = !warn.length;
   $('score').innerHTML = `${sum.onTarget}<small>/${sum.graded}</small>`;
@@ -184,16 +204,109 @@ function show(r) {
   history(r, 'error' in saved ? saved.error : '', 'dropped' in saved ? saved.dropped : 0);
   scrub.max = frames.length - 1;
   $('report').hidden = $('nav').hidden = false;
+  $('switchPlayer').hidden = !(sel && (sel.players > 1 || sel.reason === 'manual'));
   $('pickLabel').textContent = 'Analyze another shot';
   say('', { detail: 'Scrub the timeline or jump to a phase.', tone: 'done' });
 }
 
 /** Forgets the clip's frames, report and overlay. The video element is released separately, by whoever ends the clip. */
 function resetClip() {
-  frames = []; res = null; missed = 0; want = -1; clipAt = 0; counted = true;
+  frames = []; raw = []; crowd = sel = null; res = null; missed = 0; want = -1; clipAt = 0; counted = true;
+  endPick(false);
   $('report').hidden = $('nav').hidden = $('tlHover').hidden = $('pending').hidden = true;
   ctx?.clearRect(0, 0, cv.width, cv.height);
 }
+
+// Changing who's tracked. target.js keeps everyone's poses, so another player is analysed at once, without reading the
+// clip again: the players in the frame on screen get the viewfinder's corner marks, and tapping one re-runs the analysis
+// on them. Scrubbing still works meanwhile, to find a frame where the shooter is clear. With ?debug the same boxes stay
+// up all the time, labelled with each track's number and scores.
+const MIN_TAP = 44, TAG = 32; // px: no box smaller than a fingertip; room a box's tag takes above or below it
+
+/** Places the boxes for the frame on screen over the picture, letterboxed like the video. */
+function boxes() {
+  const layer = $('pick');
+  if (layer.hidden || !crowd || !sel || !frames.length) return;
+  const W = $('stage').clientWidth, H = $('stage').clientHeight, ar = cv.width / cv.height;
+  const pw = Math.min(W, H * ar), ph = pw / ar, ox = (W - pw) / 2, oy = (H - ph) / 2;
+  const roof = picking ? layer.querySelector('.pick-bar').offsetHeight : 0;
+  const had = /** @type {HTMLElement | null} */ (document.activeElement?.closest('.cand') ?? null)?.dataset.id;
+  const list = boxesAt(crowd, sel, +scrub.value);
+  $('pickBoxes').replaceChildren(...list.map(b => {
+    const w = Math.min(W, Math.max(MIN_TAP, (b.box.x1 - b.box.x0) * pw)), h = Math.min(H, Math.max(MIN_TAP, (b.box.y1 - b.box.y0) * ph));
+    const cx = ox + ((b.box.x0 + b.box.x1) / 2) * pw, cy = oy + ((b.box.y0 + b.box.y1) / 2) * ph;
+    const x = Math.min(W - w, Math.max(0, cx - w / 2)), y = Math.min(H - h, Math.max(0, cy - h / 2));
+    const el = document.createElement(picking ? 'button' : 'div'), tag = document.createElement('span');
+    el.className = `cand${b.tracked ? ' on' : ''}${y - TAG >= roof ? '' : y + h + TAG <= H ? ' below' : ' in'}`;
+    Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+    el.dataset.id = String(b.id);
+    if (picking) {
+      const mid = (b.box.x0 + b.box.x1) / 2, side = mid < 0.4 ? 'on the left' : mid > 0.6 ? 'on the right' : 'in the middle';
+      tag.textContent = b.tracked ? 'Tracking' : 'Track this player';
+      el.setAttribute('aria-label', b.tracked ? `Keep tracking this player, ${side}` : `Track this player, ${side}`);
+    } else {
+      const t = b.info;
+      tag.textContent = `#${b.id}  score ${t.score.toFixed(2)}  shot ${t.shot.toFixed(2)}${t.set ? '  set' : ''}`;
+    }
+    el.append(tag);
+    return el;
+  }));
+  if (had) $('pickBoxes').querySelector(`[data-id="${had}"]`)?.focus();
+  if (!picking) return;
+  const others = list.filter(b => !b.tracked).length;
+  const msg = others ? 'Tap the player who shot.' : list.length ? 'Nobody else is clear in this frame. Scrub to another.' : 'Nobody is clear in this frame. Scrub to another.';
+  if ($('pickMsg').textContent !== msg) $('pickMsg').textContent = msg;
+}
+
+function startPick() {
+  if (!crowd || !sel || busy) return;
+  picking = true;
+  $('pick').classList.remove('debug');
+  $('pick').hidden = false;
+  $('switchPlayer').setAttribute('aria-expanded', 'true');
+  boxes();
+  /** @type {HTMLElement} */ ($('pickBoxes').querySelector('.cand:not(.on)') ?? $('pickCancel')).focus();
+}
+
+/** Leaves pick mode (the ?debug boxes stay). @param {boolean} [back] put the status and focus back where they were */
+function endPick(back = true) {
+  const was = picking;
+  picking = false;
+  $('pick').classList.toggle('debug', debug);
+  $('pick').hidden = !(debug && crowd && frames.length);
+  $('switchPlayer').setAttribute('aria-expanded', 'false');
+  if ($('pick').hidden) $('pickBoxes').replaceChildren(); else boxes();
+  if (!was || !back) return;
+  if (res) say('', { detail: 'Scrub the timeline or jump to a phase.', tone: 'done' });
+  $('switchPlayer').focus();
+}
+
+/** Analyses player `id` instead. If they can't be analysed, the player before stays. @param {number} id a track id */
+function trackPlayer(id) {
+  if (!crowd || !sel || busy) return;
+  if (sel.members.includes(id)) { endPick(); return; } // already tracked (any part of their track)
+  const next = choose(raw, crowd, { dt: STEP, lock: id }), before = frames;
+  frames = next.frames;
+  const r = grade();
+  if ('error' in r) {
+    frames = before;
+    say("Couldn't analyze that player", { detail: `${r.error} ${res ? 'Still showing the player from before.' : 'Pick another player.'}`, tone: 'err' });
+    return;
+  }
+  sel = next;
+  endPick(false);
+  show(r);
+  go(r.moments.release);
+  $('announce').textContent = 'Now tracking the player you picked.';
+  $('switchPlayer').focus();
+}
+
+$('switchPlayer').onclick = () => (picking ? endPick() : startPick());
+$('pickCancel').onclick = () => endPick();
+$('pickBoxes').onclick = (/** @type {MouseEvent} */ e) => {
+  const b = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('button.cand'));
+  if (b) trackPlayer(+(b.dataset.id ?? -1));
+};
 
 /** @param {File} f @param {Landmarker} landmarker @param {AbortSignal} signal */
 async function loadClip(f, landmarker, signal) {
@@ -212,10 +325,26 @@ async function loadClip(f, landmarker, signal) {
     const n = frameCount(vid.duration), long = vid.duration > MAX_SECONDS ? ` · the first ${MAX_SECONDS} s of a long clip` : '';
     const track = (/** @type {number} */ done) => say('Tracking your shot', { detail: `Frame ${done} of ${n}${long}`, p: done / n });
     track(0);
-    const read = await readFrames(vid, landmarker, { tick, signal, ready, source: grab, onFrame: (i, fr) => { draw(fr, i); track(i + 1); } });
-    frames = read.frames; missed = read.missedSeeks; busy = false; clipAt = Date.now();
+    // the preview follows whoever it started on; who's analysed is decided once the whole clip is in (target.js)
+    const aspect = cv.width / cv.height;
+    /** @type {{ x: number, y: number, s: number } | null} */
+    let near = null;
+    const read = await readFrames(vid, landmarker, { tick, signal, ready, source: grab, onFrame: (i, fr) => {
+      const got = follow(near, fr.people ?? [], aspect);
+      near = got.c ?? near;
+      draw(got.k >= 0 ? { t: fr.t, ...(fr.people ?? [])[got.k] } : undefined, i);
+      track(i + 1);
+    } });
+    raw = read.frames; missed = read.missedSeeks; busy = false; clipAt = Date.now();
+    crowd = link(raw, { aspect, dt: STEP });
+    sel = choose(raw, crowd, { dt: STEP });
+    frames = sel.frames;
+    endPick(false); // puts up the ?debug boxes
+    if (debug) console.table(sel.tracks.map(t => ({ ...t, chosen: sel?.members.includes(t.id) })));
     show(grade());
     if (res) go(res.moments.release);
+    // no report, but players to pick from: start on the frame with the most of them in view
+    else if (!$('nav').hidden) go(crowd.cand.reduce((b, c, i, all) => (c.length > all[b].length ? i : b), 0));
   } catch (e) {
     if (isAbort(e)) return; // the newer clip resets the page itself
     if (!(e instanceof ClipError)) console.error(e);
@@ -273,9 +402,10 @@ scrub.onpointermove = (/** @type {PointerEvent} */ e) => {
 scrub.onpointerleave = () => { $('tlHover').hidden = true; };
 document.addEventListener('click', e => {
   const b = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-k],[data-f],[data-step]'));
-  if (!b || !res) return;
+  if (!b || !frames.length) return;
   // the step buttons move on press (below); a click with no pointer behind it is Enter or Space
   if (b.dataset.step) { if (e.detail === 0) step(+b.dataset.step); return; }
+  if (!res) return;
   go(b.dataset.k ? res.moments[/** @type {Key} */ (b.dataset.k)] : +(b.dataset.f ?? NaN));
   $('stage').scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
 });
@@ -288,7 +418,7 @@ const letGo = () => { clearTimeout(held); held = 0; };
 /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('[data-step]')).forEach(b => {
   const d = +(b.dataset.step ?? 0);
   b.onpointerdown = e => {
-    if (!res || e.button !== 0) return;
+    if (!frames.length || e.button !== 0) return;
     letGo();
     if (!step(d)) return;
     const again = () => { held = step(d) ? setTimeout(again, HOLD_EVERY) : 0; };
@@ -301,11 +431,12 @@ addEventListener('blur', letGo);
 // iOS Safari only shows :active (the pressed look) on pages that listen for touches
 document.addEventListener('touchstart', () => {}, { passive: true });
 // the overlay is sized in screen pixels, so redraw it when the video's shown size changes (rotation, resizing)
-new ResizeObserver(redraw).observe($('stage'));
+new ResizeObserver(() => { redraw(); boxes(); }).observe($('stage'));
 
 // arrow keys step frames anywhere except form fields (the slider and hand buttons use them already)
 document.addEventListener('keydown', e => {
-  if (!res || /** @type {Element} */ (e.target).matches?.('input, textarea') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  if (e.key === 'Escape' && picking) { endPick(); return; }
+  if (!frames.length || /** @type {Element} */ (e.target).matches?.('input, textarea') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
   e.preventDefault();
   step(e.key === 'ArrowLeft' ? -1 : 1);
 });

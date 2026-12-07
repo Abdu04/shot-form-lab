@@ -34,6 +34,19 @@ export function reportNotes(r, sum, missedSeeks) {
     ...(missed ? [missedNote(missed)] : [])];
 }
 
+/**
+ * Who was tracked, when there was a choice: one line for the notes, or none for a clip with one player.
+ * @param {{ players: number, reason: string } | null} sel from target.js choose()
+ * @returns {string[]}
+ */
+export function crowdNote(sel) {
+  if (sel?.reason === 'manual') return ['Tracking the player you picked.'];
+  if (!sel || sel.players < 2) return [];
+  const n = sel.players;
+  return [sel.reason === 'shot' ? `${n} players in view. Tracking the one who shot; if that's wrong, use Change player.`
+    : `${n} players in view and ${n === 2 ? 'neither' : 'none'} clearly shot, so the steadiest one is tracked. Use Change player to pick the shooter.`];
+}
+
 /** @param {number} n video frames whose seek timed out (n > 0) */
 export const missedNote = n => `${n} frame${n > 1 ? 's were' : ' was'} skipped because the video was slow to load ${n > 1 ? 'them' : 'it'}.`;
 

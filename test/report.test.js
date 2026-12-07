@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderRows, renderFocus, sparkline, reportNotes, historyNote, missedNote, rangeBar, renderTimeline, splitShown, INK, shotSummary, shotsCsv,
+import { crowdNote, renderRows, renderFocus, sparkline, reportNotes, historyNote, missedNote, rangeBar, renderTimeline, splitShown, INK, shotSummary, shotsCsv,
   TRENDS_EMPTY } from '../src/report.js';
 import { grade, rank, summary } from '../src/scoring.js';
 import { trends } from '../src/history.js';
@@ -100,4 +100,13 @@ test('the CSV has a header with units and signs, local date and time, and blanks
   assert.ok(head.includes('"Release timing (s, + = after peak)"'));
   assert.equal(first.split(',').slice(0, 5).join(','), '2026-11-20,17:05,121.5,,-4');
   assert.equal(second, '2026-11-21,17:05' + ','.repeat(10));
+});
+
+test('the crowd note says who was tracked only when there was a choice', () => {
+  assert.deepEqual(crowdNote(null), []);
+  assert.deepEqual(crowdNote({ players: 1, reason: 'one' }), []);
+  assert.match(crowdNote({ players: 2, reason: 'shot' })[0], /^2 players in view\. Tracking the one who shot/);
+  assert.match(crowdNote({ players: 2, reason: 'fallback' })[0], /neither clearly shot/);
+  assert.match(crowdNote({ players: 3, reason: 'fallback' })[0], /none clearly shot/);
+  assert.deepEqual(crowdNote({ players: 1, reason: 'manual' }), ['Tracking the player you picked.']);
 });

@@ -4,7 +4,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
-import { openPage, ready, analyzeClip, text, seed, SHOTS } from './serve.mjs';
+import { openPage, ready, analyzeClip, text, seed, SHOTS, CLIP } from './serve.mjs';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
 const backupFile = (/** @type {object[]} */ shots) => ({ name: 'shot-form-lab-backup-2026-12-01.json', mimeType: 'application/json',
@@ -218,6 +218,119 @@ test('with a share sheet: shares the frame image and the summary', async () => {
   assert.equal(sent.files[0].type, 'image/png');
   assert.ok(sent.files[0].size > 10000);
   assert.ok(sent.text.startsWith('Shot Form Lab: '));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// ---- choosing who to track ----
+
+/** Where the pick boxes sit: each one's centre across the stage (0..1), and whether boxes and tags stay inside it. */
+const boxSpots = (/** @type {import('playwright').Page} */ page) => page.evaluate(() => {
+  const st = /** @type {Element} */ (document.getElementById('stage')).getBoundingClientRect();
+  return [...document.querySelectorAll('#pickBoxes .cand')].map(el => {
+    const r = el.getBoundingClientRect(), tag = /** @type {Element} */ (el.firstElementChild).getBoundingClientRect();
+    const inStage = (/** @type {DOMRect} */ b) => b.left >= st.left - 0.5 && b.right <= st.right + 0.5 && b.top >= st.top - 0.5 && b.bottom <= st.bottom + 0.5;
+    return { x: (r.left + r.width / 2 - st.left) / st.width, on: el.classList.contains('on'), inside: inStage(r) && inStage(tag), w: r.width, h: r.height };
+  });
+});
+
+test('one player in view: no Change player and no note about players', async () => {
+  const { page, ctx, errors } = await openPage(browser);
+  await analyzeClip(page);
+  assert.ok(await page.locator('#switchPlayer').isHidden());
+  assert.doesNotMatch(await text(page, '#warn'), /players/);
+  assert.ok(await page.locator('#pick').isHidden());
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('a bystander in view: the shooter is tracked, and Change player shows both, keeps the shooter if the other has no shot', async () => {
+  const { page, ctx, errors } = await openPage(browser, { fake: { crowd: 'bystander' } });
+  await analyzeClip(page);
+  assert.match(await text(page, '#warn'), /^2 players in view\. Tracking the one who shot; if that's wrong, use Change player\./);
+  const score = await text(page, '#score');
+  await page.click('#switchPlayer');
+  assert.ok(await page.locator('#pick').isVisible());
+  assert.equal(await page.getAttribute('#switchPlayer', 'aria-expanded'), 'true');
+  assert.equal(await text(page, '#pickMsg'), 'Tap the player who shot.');
+  const spots = await boxSpots(page);
+  assert.equal(spots.length, 2);
+  assert.ok(spots.every(s => s.inside && s.w >= 44 && s.h >= 44), JSON.stringify(spots));
+  assert.ok(spots.find(s => s.on)?.x < 0.5 && spots.find(s => !s.on)?.x > 0.5, 'the shooter, on the left, is the one tracked');
+  assert.equal(await text(page, '#pickBoxes .cand.on'), 'Tracking');
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Track this player, on the right', 'focus starts on the other player');
+  // the bystander never shoots: the shooter stays, with the report as it was
+  await page.click('#pickBoxes .cand:not(.on)');
+  assert.equal(await text(page, '#status'), "Couldn't analyze that player");
+  assert.match(await text(page, '#stDetail'), /Still showing the player from before\.$/);
+  assert.ok(await page.locator('#pick').isVisible() && await page.locator('#report').isVisible());
+  assert.equal(await text(page, '#score'), score);
+  // scrubbing still works while picking, and the boxes follow the frame
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.locator('#pickBoxes .cand').count(), 2);
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('#pick').isHidden());
+  assert.equal(await page.getAttribute('#switchPlayer', 'aria-expanded'), 'false');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'switchPlayer');
+  assert.equal(await text(page, '#stDetail'), 'Scrub the timeline or jump to a phase.');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('two shooters: picking the other one analyses them instead, says so, and replaces the saved shot', async () => {
+  const { page, ctx, errors } = await openPage(browser, { fake: { crowd: 'two' } });
+  await analyzeClip(page);
+  await page.click('#switchPlayer');
+  assert.ok((await boxSpots(page)).find(s => s.on)?.x < 0.5, 'the bigger shooter is tracked first');
+  await page.click('#pickBoxes .cand:not(.on)');
+  await page.waitForFunction(() => document.getElementById('pick')?.hidden);
+  assert.equal(await text(page, '#warn li:first-child'), 'Tracking the player you picked.');
+  assert.equal(await text(page, '#announce'), 'Now tracking the player you picked.');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'switchPlayer');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('shots') ?? '[]').length), 1, 'still one shot for this clip');
+  await page.click('#switchPlayer');
+  assert.ok((await boxSpots(page)).find(s => s.on)?.x > 0.5, 'the one picked, on the right, is tracked now');
+  // picking the tracked player again just closes the picker
+  await page.click('#pickBoxes .cand.on');
+  assert.ok(await page.locator('#pick').isHidden());
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('nobody clearly shooting and no report: the scrubber stays so the shooter can be picked by hand', async () => {
+  const { page, ctx, errors } = await openPage(browser, { fake: { crowd: 'still' } });
+  await ready(page);
+  await page.setInputFiles('#file', CLIP);
+  await page.waitForFunction(() => /Couldn't/.test(document.getElementById('status')?.textContent ?? ''), null, { timeout: 60000 });
+  assert.match(await text(page, '#stDetail'), /2 players were in view: use Change player to pick the shooter\./);
+  assert.ok(await page.locator('#report').isHidden());
+  assert.ok(await page.locator('#nav').isVisible() && await page.locator('#switchPlayer').isVisible());
+  assert.ok(await page.locator('[data-k]').evaluateAll(bs => bs.every(b => /** @type {HTMLButtonElement} */ (b).disabled)), 'no phases to jump to');
+  const at = await text(page, '#atFrame');
+  await page.click('[data-step="1"]');
+  assert.notEqual(await text(page, '#atFrame'), at, 'stepping works without a report');
+  await page.click('#switchPlayer');
+  assert.equal(await page.locator('#pickBoxes .cand').count(), 2);
+  await page.click('#pickCancel');
+  assert.ok(await page.locator('#pick').isHidden());
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('?debug boxes everyone with their track number and score, and takes no taps', async () => {
+  const { page, ctx, errors } = await openPage(browser, { fake: { crowd: 'bystander' }, query: '?debug' });
+  await analyzeClip(page);
+  assert.ok(await page.locator('#pick.debug').isVisible());
+  assert.ok(await page.locator('.pick-bar').isHidden());
+  const tags = await page.locator('#pickBoxes .cand').evaluateAll(els => els.map(e => [e.tagName, (e.textContent ?? '').trim()]));
+  assert.equal(tags.length, 2);
+  assert.ok(tags.every(([tag, t]) => tag === 'DIV' && /^#\d+ +score -?\d+\.\d\d +shot \d\.\d\d/.test(t)), JSON.stringify(tags));
+  assert.equal(await page.locator('#pick').evaluate(e => getComputedStyle(e).pointerEvents), 'none');
+  // picking takes the layer over, then hands it back
+  await page.click('#switchPlayer');
+  assert.ok(await page.locator('#pick:not(.debug) .pick-bar').isVisible());
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('#pick.debug').isVisible());
   assert.deepEqual(errors, []);
   await ctx.close();
 });

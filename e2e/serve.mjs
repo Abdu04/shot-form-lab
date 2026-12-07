@@ -12,11 +12,11 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 /**
  * @param {import('playwright').Browser} browser
  * @param {{ width?: number, height?: number, phone?: boolean, userAgent?: string, fake?: object, init?: [Function, unknown],
- *   gate?: (path: string) => Promise<void> | void }} [o]
+ *   gate?: (path: string) => Promise<void> | void, query?: string }} [o]
  *   fake = window.__fake for the stand-in engine; init = an extra init script and its argument, run before the page's own;
- *   gate = awaited before a file is served (hold the model download to see the loading state)
+ *   gate = awaited before a file is served (hold the model download to see the loading state); query = '?debug' and the like
  */
-export async function openPage(browser, { width = 1440, height = 900, phone = false, userAgent, fake = {}, init, gate } = {}) {
+export async function openPage(browser, { width = 1440, height = 900, phone = false, userAgent, fake = {}, init, gate, query = '' } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: phone ? 3 : 2, isMobile: phone, hasTouch: phone,
     userAgent, acceptDownloads: true, ignoreHTTPSErrors: true });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ORIGIN });
@@ -34,7 +34,7 @@ export async function openPage(browser, { width = 1440, height = 900, phone = fa
     try { await r.fulfill({ body: await readFile(file), contentType: TYPES[/** @type {keyof TYPES} */ (path.extname(file))] ?? 'application/octet-stream' }); }
     catch { await r.fulfill({ status: 404 }); }
   });
-  await page.goto(`${ORIGIN}/index.html`);
+  await page.goto(`${ORIGIN}/index.html${query}`);
   return { page, ctx, errors };
 }
 

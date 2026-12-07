@@ -15,13 +15,21 @@ const ms = n => new Promise(ok => setTimeout(ok, n));
 test('readFrames samples every STEP with rising landmarker timestamps', async () => {
   stamps.length = 0;
   const a = await readFrames(video(0.2), marker, { tick: clock(1000) });
-  assert.deepEqual([a.frames.length, a.missedSeeks, a.frames.every(f => f.lm && f.w)], [6, 0, true]);
+  assert.deepEqual([a.frames.length, a.missedSeeks, a.frames.every(f => f.people?.length === 1 && f.people[0].lm && f.people[0].w)], [6, 0, true]);
   assert.ok(Math.abs(stamps.at(-1) - 1200) < 1e-6 && stamps.every((s, i) => !i || s > stamps[i - 1]));
 });
 
 test('a seek that never lands marks the frame missed and skips detection', async () => {
   calls = 0; const b = await readFrames(video(0.1, NEVER), marker, { tick: clock(), seekTimeoutMs: 5 });
-  assert.deepEqual([b.missedSeeks, calls, b.frames.every(f => f.missed === 'seek' && !f.lm)], [3, 0, true]);
+  assert.deepEqual([b.missedSeeks, calls, b.frames.every(f => f.missed === 'seek' && !f.people)], [3, 0, true]);
+});
+
+test('everyone the landmarker finds is kept, in its order; a frame with nobody has an empty list', async () => {
+  const two = shot()[5], many = { detectForVideo: (img, ms) => (ms > 1070 ? { landmarks: [], worldLandmarks: [] }
+    : { landmarks: [lm.lm, two.lm], worldLandmarks: [lm.w, two.w] }) };
+  const { frames } = await readFrames(video(0.1), many, { tick: clock(1000) });
+  assert.deepEqual(frames.map(f => f.people.length), [2, 2, 0]);
+  assert.equal(frames[0].people[1].lm, two.lm);
 });
 
 test('long clips are read up to MAX_SECONDS', async () => {
@@ -76,7 +84,7 @@ test('a seek that failed while the page was hidden is retried, not counted as mi
   // ready() is asked before each seek and again after a failed one; the page went to the background during the first seek
   let asked = 0;
   const r = await readFrames(video(0.1, 2), marker, { tick: clock(), seekTimeoutMs: 5, ready: async () => ++asked === 2 });
-  assert.deepEqual([r.missedSeeks, r.frames.length, r.frames.every(f => f.lm)], [0, 3, true]);
+  assert.deepEqual([r.missedSeeks, r.frames.length, r.frames.every(f => f.people?.length)], [0, 3, true]);
 });
 
 test('detection runs on what source() returns, e.g. a downscaled canvas', async () => {
