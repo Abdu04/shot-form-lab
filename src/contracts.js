@@ -7,6 +7,9 @@
 /** One video frame. No lm/w means no person was found; missed: 'seek' means the video couldn't be read there.
  * lm = image landmarks (0..1, y down), w = world landmarks (metres, hip-centred, y down, z away from the camera).
  * @typedef {{ t: number, lm?: Landmark[], w?: Landmark[], missed?: 'seek' }} Frame */
+/** One pose the landmarker found: image and world landmarks, as in Frame. @typedef {{ lm: Landmark[], w: Landmark[] }} Person */
+/** One video frame as read: everyone found in it, in the landmarker's order (no fixed identity); target.js picks the
+ * shooter and turns these into Frames. @typedef {{ t: number, people?: Person[], missed?: 'seek' }} RawFrame */
 /** @typedef {'right' | 'left'} Hand */
 /** Which way a reading is off its range. @typedef {'high' | 'low'} Side */
 /** ok = in range; fix = outside range and margin; close = outside range but inside margin; skip = not graded; na = not measured.
