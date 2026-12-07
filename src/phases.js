@@ -14,6 +14,7 @@ export const APEX_WINDOW_S = 0.6; // top of the jump: up to this long after rele
 export const SNAP_WINDOW_S = 0.5; // wrist snap: up to this long after release
 export const GUIDE_AFTER_RELEASE = 3; // frames after release the guide arm is still watched
 export const HOLD_TOLERANCE = 15; // degrees short of full extension that still counts as holding the finish
+export const HOLD_GAP_S = 0.1; // a dip in the follow-through up to this long (a shaky frame or two) doesn't end the hold
 export const GUIDE_SIDE_GAP_M = 0.05; // shooting shoulder this much farther from the camera (m) = filmed from the guide side
 export const GUIDE_SIDE_MIN_VIEW = 25; // ...checked only once the camera is this far round from facing you (degrees)
 export const ASSUMED_VIEW = 45; // margins used when the angle can't be read: the middle of the supported range
@@ -60,11 +61,17 @@ export function findMoments(s, hand, dt) {
   const apex = dip < 0 ? -1 : argmin(footY, dip, release + sec(APEX_WINDOW_S));
   const jump = apex < 0 ? NaN : (footY[dip] - footY[apex]) / (footY[dip] - headY[dip]); // in body heights; NaN if feet or head unseen
   const snap = argmin(wrist, release, release + sec(SNAP_WINDOW_S));
-  let hold = release;
-  // "holding" = staying near your own full extension, so a short arm isn't also flagged as a dropped arm
-  while (hold < n - 1 && elbow[hold + 1] >= eMax - HOLD_TOLERANCE && above(hold + 1)) hold++;
+  // The hold: from the release for as long as the arm stays near your own full extension (so a short arm isn't also
+  // flagged as a dropped arm) and above the shoulder. The ball often leaves before the arm is fully straight, so the
+  // frames it takes to finish straightening count too; a dip up to HOLD_GAP_S long doesn't end it.
+  const near = (/** @type {number} */ i) => elbow[i] >= eMax - HOLD_TOLERANCE && above(i);
+  const lost = (/** @type {number} */ i) => i >= n || isNaN(elbow[i] + wristY[i]);
+  let reach = release; // still straightening: opening (within a degree of noise) and above the shoulder
+  while (!near(reach) && !lost(reach + 1) && above(reach + 1) && elbow[reach + 1] > elbow[reach] - 1) reach++;
+  let hold = release, next = reach + 1;
+  if (near(reach)) for (hold = reach; next < n && next - hold <= sec(HOLD_GAP_S); next++) if (near(next)) hold = next;
   const held = (hold - release) * dt;
-  const cut = hold === n - 1 || isNaN(elbow[hold + 1] + wristY[hold + 1]); // clip ended or arm lost, not dropped
+  const cut = lost(next) || lost(hold + 1); // the clip ended or the arm was lost before it came down: not a dropped arm
   const gTop = argmax(guide, set, release + GUIDE_AFTER_RELEASE);
   const late = (release - apex) * dt;
   return { moments: { peak, set, top, release, dip, apex, snap, hold, gTop, eMax, held, jump, late, cut }, warnings };
