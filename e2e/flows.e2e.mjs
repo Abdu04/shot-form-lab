@@ -334,3 +334,72 @@ test('?debug boxes everyone with their track number and score, and takes no taps
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+// ---- the sample shot ----
+
+/** Waits until the clip is analyzed or has failed. @param {import('playwright').Page} page */
+const settled = page => page.waitForFunction(() => !document.getElementById('report')?.hidden || /Couldn't/.test(document.getElementById('status')?.textContent ?? ''), null, { timeout: 60000 });
+
+test('Try a sample shot: the stock clip is analyzed as right-handed, not saved, and the hand setting is kept', async () => {
+  const { page, ctx, errors } = await openPage(browser, { init: [() => localStorage.setItem('hand', 'left'), null] });
+  const fetched = /** @type {string[]} */ ([]);
+  page.on('request', r => { if (r.url().includes('/samples/')) fetched.push(new URL(r.url()).pathname); });
+  await ready(page);
+  assert.equal(await text(page, '.try'), 'No clip yet? Try a sample shot');
+  await page.click('#sample');
+  await page.waitForFunction(() => !document.getElementById('report')?.hidden, null, { timeout: 60000 });
+  // the MP4 where the browser plays H.264, else the WebM
+  const mp4 = await page.evaluate(() => /** @type {HTMLVideoElement} */ (document.getElementById('vid')).canPlayType('video/mp4; codecs="avc1.4d401f"') === 'probably');
+  assert.deepEqual(fetched, [`/samples/mixkit-44461-jump-shot.${mp4 ? 'mp4' : 'webm'}`]);
+  assert.equal(await text(page, '#warn li:first-child'), 'This is the sample shot: a Mixkit stock clip of a right-handed shooter, analyzed the same way as yours.');
+  assert.doesNotMatch(await text(page, '#warn'), /switch to/, 'graded as right-handed');
+  assert.ok(await page.locator('input[name=hand][value=right]').isChecked());
+  assert.ok(await page.locator('input[name=hand][value=left]').isDisabled() && await page.locator('input[name=hand][value=right]').isDisabled());
+  assert.equal(await text(page, '#histNote'), "The sample isn't saved.");
+  assert.ok(await page.locator('#keep').isHidden());
+  assert.equal(await page.evaluate(() => localStorage.getItem('shots')), null);
+  assert.equal(await page.evaluate(() => localStorage.getItem('hand')), 'left');
+  assert.ok(await page.locator('.try').isHidden(), 'not offered again over a report');
+  // their own clip next: their hand again, and the hand buttons work
+  await page.setInputFiles('#file', CLIP);
+  await settled(page);
+  assert.ok(await page.locator('input[name=hand][value=left]').isChecked() && await page.locator('input[name=hand][value=left]').isEnabled());
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('with shots saved, the sample leaves them as they were and says it is not counted (WebM, without H.264)', async () => {
+  const { page, ctx, errors } = await openPage(browser, { init: [s => {
+    localStorage.setItem('shots', JSON.stringify(s));
+    HTMLMediaElement.prototype.canPlayType = () => ''; // a browser without H.264
+  }, SHOTS] });
+  const fetched = /** @type {string[]} */ ([]);
+  page.on('request', r => { if (r.url().includes('/samples/')) fetched.push(new URL(r.url()).pathname); });
+  await ready(page);
+  await page.click('#sample');
+  await page.waitForFunction(() => !document.getElementById('report')?.hidden, null, { timeout: 60000 });
+  assert.deepEqual(fetched, ['/samples/mixkit-44461-jump-shot.webm']);
+  assert.equal(await text(page, '#histNote'), "9 shots on this device. The sample isn't counted.");
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('shots') ?? '[]').length), 9);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('the sample waits for the pose engine, and a sample that cannot be fetched says so', async () => {
+  /** @type {() => void} */
+  let release = () => {};
+  const held = new Promise(r => { release = () => r(undefined); });
+  const { page, ctx } = await openPage(browser, { gate: f => (f.endsWith('.task') ? held : undefined) });
+  await page.waitForTimeout(300);
+  assert.ok(await page.locator('#sample').isDisabled(), 'disabled while the engine loads');
+  release();
+  await page.route('**/samples/**', r => r.fulfill({ status: 404 }));
+  await ready(page);
+  assert.ok(await page.locator('#sample').isEnabled());
+  await page.click('#sample');
+  await page.waitForFunction(() => /Couldn't/.test(document.getElementById('status')?.textContent ?? ''));
+  assert.equal(await text(page, '#status'), "Couldn't load the sample");
+  assert.equal(await text(page, '#stDetail'), 'Check your connection, then try again.');
+  assert.ok(await page.locator('#sample').isEnabled() && await page.locator('.try').isVisible(), 'can be tried again');
+  await ctx.close();
+});

@@ -9,7 +9,7 @@ import { openPage, ready, analyzeClip, seed, SHOTS, CLIP } from './serve.mjs';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
 /** [width, height, touch] */
 const VIEWS = [[320, 640, true], [390, 844, true], [600, 900, true], [768, 1024, true], [1280, 800, false], [1920, 1080, false]];
-const STATES = ['loading', 'ready', 'tracking', 'first', 'history', 'error', 'crowd'];
+const STATES = ['loading', 'ready', 'tracking', 'first', 'history', 'error', 'crowd', 'sample'];
 const DIR = process.env.E2E_SCREENSHOTS;
 
 /** Everything visibly wrong with the page as it stands, as readable lines. @param {import('playwright').Page} page */
@@ -79,6 +79,10 @@ for (const [w, h, touch] of VIEWS) {
         await ready(page); await page.setInputFiles('#file', CLIP);
         await page.waitForFunction(() => /Couldn't/.test(document.getElementById('status')?.textContent ?? ''), null, { timeout: 60000 });
         await check('error');
+      } else if (state === 'sample') {
+        await ready(page); await page.click('#sample');
+        await page.waitForFunction(() => !document.getElementById('report')?.hidden, null, { timeout: 60000 });
+        await check('sample');
       } else {
         await analyzeClip(page);
         await check(state);

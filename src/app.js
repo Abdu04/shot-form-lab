@@ -8,7 +8,7 @@ import { loadLandmarker, openVideo, releaseVideo, seek, readFrames, clock, fitWi
 import { loadShots, saveShot, removeShot, clearShots, trends, backupJson, restoreShots, BACKUP_ERROR, BACKUP_MAX_BYTES } from './history.js';
 import { iosSafari, persistOnce } from './device.js';
 import { summary } from './scoring.js';
-import { crowdNote, reportNotes, renderFocus, renderRows, historyNote, renderTrends, missedNote, renderTimeline, PHASES, TRENDS_EMPTY, shotSummary,
+import { crowdNote, SAMPLE_NOTE, reportNotes, renderFocus, renderRows, historyNote, renderTrends, missedNote, renderTimeline, PHASES, TRENDS_EMPTY, shotSummary,
   shotsCsv, INK } from './report.js';
 import { drawPose } from './overlay.js';
 import { link, choose, follow, personAt, boxesAt } from './target.js';
@@ -39,8 +39,12 @@ let picking = false;
 const debug = new URLSearchParams(location.search).has('debug');
 /** @type {Extract<import('./contracts.js').Result, { metrics: unknown }> | null} the last successful analysis */
 let res = null;
-/** @type {import('./contracts.js').Hand} */
+/** @type {import('./contracts.js').Hand} the shooter's setting, kept in localStorage */
 let hand = 'right';
+/** the clip on screen is the sample shot: always right-handed, never saved */
+let sample = false;
+/** the hand the clip on screen is analysed with */
+const shooter = () => (sample ? 'right' : hand);
 let busy = false, clipAt = 0, missed = 0;
 /** false once the shooter leaves this clip out of their trends, so re-grading it (switching hands) doesn't put it back */
 let counted = true;
@@ -91,7 +95,7 @@ const phaseAt = i => PHASES.find(([k]) => res?.moments[k] === i)?.[1];
  * labels come out the same size on screen whatever the clip's resolution or the window's size. */
 const unit = () => { const s = Math.min(cv.clientWidth / cv.width, cv.clientHeight / cv.height); return s > 0 ? 1 / s : 1; };
 /** what the overlay shows at frame i, as the toggles say @param {number} i */
-const showing = i => ({ hand, skeleton: $('skel').checked, angles: $('angles').checked, elbow: res?.elbow[i], knee: res?.knee[i], phase: phaseAt(i) });
+const showing = i => ({ hand: shooter(), skeleton: $('skel').checked, angles: $('angles').checked, elbow: res?.elbow[i], knee: res?.knee[i], phase: phaseAt(i) });
 /** @param {import('./contracts.js').Frame | undefined} f @param {number} i */
 const draw = (f, i) => ctx && drawPose(ctx, f, { ...showing(i), unit: unit() });
 const redraw = () => { if (frames.length && !busy) draw(frames[+scrub.value], +scrub.value); };
@@ -149,9 +153,9 @@ function history(r, error = '', dropped = 0) {
   const shots = loadShots(store), here = shots.some(s => s.at === clipAt);
   // once someone is tracking trends (a second saved shot), ask the browser not to clear storage under pressure
   if (shots.length > 1 && !persistAsked) { persistAsked = true; persistOnce(navigator.storage); }
-  $('histNote').textContent = historyNote(shots.length, here, error, dropped);
+  $('histNote').textContent = historyNote(shots.length, here, error, dropped, sample);
   $('trend').innerHTML = shots.length > 1 ? renderTrends(trends(shots, r.metrics), shots.length) : TRENDS_EMPTY;
-  $('keep').hidden = !!error;
+  $('keep').hidden = !!error || sample;
   $('keep').textContent = here ? 'Leave this shot out' : 'Count this shot';
   // with nothing saved there's nothing to back up, export or clear, but a backup can still be restored
   for (const id of ['backup', 'exportCsv', 'clear']) $(id).hidden = !shots.length;
@@ -163,7 +167,7 @@ function history(r, error = '', dropped = 0) {
 
 /** analyze() throws only on a bug: keep the page usable and the cause in the console. @returns {import('./contracts.js').Result} */
 function grade() {
-  try { return analyze(frames, hand, STEP); } catch (e) {
+  try { return analyze(frames, shooter(), STEP); } catch (e) {
     console.error(e);
     return { error: 'Something unexpected stopped the analysis. Try another clip, or reload the page.' };
   }
@@ -189,7 +193,7 @@ function show(r) {
     return;
   }
   res = r;
-  const sum = summary(r.metrics), warn = [...crowdNote(sel), ...reportNotes(r, sum, missed)];
+  const sum = summary(r.metrics), warn = [...(sample ? [SAMPLE_NOTE] : []), ...crowdNote(sel), ...reportNotes(r, sum, missed)];
   $('warn').replaceChildren(...warn.map(text => Object.assign(document.createElement('li'), { textContent: text })));
   $('warn').hidden = !warn.length;
   $('score').innerHTML = `${sum.onTarget}<small>/${sum.graded}</small>`;
@@ -200,7 +204,7 @@ function show(r) {
   $('rows').innerHTML = renderRows(r.metrics);
   // a moment that wasn't found (no dip in an upper-body close-up) has nothing to jump to
   /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('[data-k]')).forEach(b => { b.disabled = !(r.moments[/** @type {Key} */ (b.dataset.k)] >= 0); });
-  const saved = counted ? saveShot(store, clipAt, r.metrics) : { ok: true, dropped: 0 };
+  const saved = counted && !sample ? saveShot(store, clipAt, r.metrics) : { ok: true, dropped: 0 };
   history(r, 'error' in saved ? saved.error : '', 'dropped' in saved ? saved.dropped : 0);
   scrub.max = frames.length - 1;
   $('report').hidden = $('nav').hidden = false;
@@ -212,6 +216,7 @@ function show(r) {
 /** Forgets the clip's frames, report and overlay. The video element is released separately, by whoever ends the clip. */
 function resetClip() {
   frames = []; raw = []; crowd = sel = null; res = null; missed = 0; want = -1; clipAt = 0; counted = true;
+  sample = false; handButtons();
   endPick(false);
   $('report').hidden = $('nav').hidden = $('tlHover').hidden = $('pending').hidden = true;
   ctx?.clearRect(0, 0, cv.width, cv.height);
@@ -308,10 +313,11 @@ $('pickBoxes').onclick = (/** @type {MouseEvent} */ e) => {
   if (b) trackPlayer(+(b.dataset.id ?? -1));
 };
 
-/** @param {File} f @param {Landmarker} landmarker @param {AbortSignal} signal */
-async function loadClip(f, landmarker, signal) {
+/** @param {File} f @param {Landmarker} landmarker @param {AbortSignal} signal @param {boolean} [isSample] the sample shot */
+async function loadClip(f, landmarker, signal, isSample = false) {
   if (signal.aborted) return; // another clip was chosen while this one waited its turn
   busy = true; resetClip();
+  sample = isSample; handButtons();
   $('pending').hidden = false;
   try {
     say('Opening the video', { p: 'busy' });
@@ -359,15 +365,42 @@ async function loadClip(f, landmarker, signal) {
   } finally { busy = false; $('pending').hidden = true; }
 }
 
+/** Reads a clip once the one before has let go of the video. @param {File | Promise<File | null>} f null: nothing to read
+ * @param {boolean} [isSample] */
+function run(f, isSample = false) {
+  if (!pose) return;
+  current.abort();
+  const ctrl = current = new AbortController(), landmarker = pose;
+  queue = queue.then(async () => { const got = await f; if (got) await loadClip(got, landmarker, ctrl.signal, isSample); }).catch(e => console.error(e));
+}
 file.onchange = () => {
   const f = file.files[0];
   file.value = ''; // so choosing the same file again still fires
-  if (!f || !pose) return;
-  current.abort();
-  const ctrl = current = new AbortController(), landmarker = pose;
-  queue = queue.then(() => loadClip(f, landmarker, ctrl.signal)).catch(e => console.error(e));
+  if (f) run(f);
 };
 
+// The sample shot: Mixkit 44461 (free license), a right-hander's jump shot, 3 s, no sound. The MP4 (H.264) where the
+// browser says it plays it, else the WebM (VP9), which browsers without H.264 (some Linux builds) play.
+const SAMPLE_MP4 = vid.canPlayType('video/mp4; codecs="avc1.4d401f"') === 'probably';
+const SAMPLE = `samples/mixkit-44461-jump-shot.${SAMPLE_MP4 ? 'mp4' : 'webm'}`;
+$('sample').onclick = () => {
+  if (!pose) return;
+  $('sample').disabled = true;
+  run(fetch(SAMPLE).then(async r => {
+    if (!r.ok) throw new Error(`${r.status}`);
+    // typed by name, not by what the server says: a server that doesn't know .webm calls it a download
+    return new File([await r.blob()], SAMPLE.split('/').pop() ?? 'sample', { type: SAMPLE_MP4 ? 'video/mp4' : 'video/webm' });
+  }).catch(e => {
+    console.warn(e);
+    say("Couldn't load the sample", { detail: 'Check your connection, then try again.', tone: 'err' });
+    return null;
+  }).finally(() => { $('sample').disabled = !pose; }), true);
+};
+
+/** The hand buttons show the hand the clip on screen is analysed with; the sample's can't be changed. */
+function handButtons() {
+  /** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll('input[name=hand]')).forEach(r => { r.checked = r.value === shooter(); r.disabled = sample; });
+}
 /** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll('input[name=hand]')).forEach(r => r.onchange = () => {
   hand = /** @type {import('./contracts.js').Hand} */ (r.value);
   try { localStorage.setItem('hand', hand); } catch {}
@@ -558,14 +591,14 @@ $('confirmYes').onclick = () => {
 
 /** Loads the pose engine, or rebuilds it after a tracking failure (again); the picker is off until it's ready. */
 function start(again = false) {
-  pose = undefined; file.disabled = true; $('pickBtn').classList.add('off');
+  pose = undefined; file.disabled = $('sample').disabled = true; $('pickBtn').classList.add('off');
   const first = again ? 'Restarting the pose engine' : 'Loading the pose engine', why = again ? 'Tracking hit an error, so it starts afresh.' : '';
   say(first, { detail: why, p: 'busy' });
   loadLandmarker((got, total) => (got < total
     ? say('Downloading the pose model', { detail: `${(got / MB).toFixed(1)} of ${(total / MB).toFixed(1)} MB`, p: got / total })
     : say(again ? first : 'Starting the pose engine', { detail: why, p: 'busy' })))
     .then(({ landmarker, delegate }) => {
-      pose = landmarker; file.disabled = false; $('pickBtn').classList.remove('off');
+      pose = landmarker; file.disabled = $('sample').disabled = false; $('pickBtn').classList.remove('off');
       say('Ready', { detail: again ? 'Choose the clip again.'
         : delegate === 'CPU' ? 'Choose a clip of one jump shot. No graphics acceleration here, so tracking is slower.' : 'Choose a clip of one jump shot.' });
     }, e => { console.error(e); say("Couldn't load the pose engine", { detail: 'Check your connection, then reload the page.', tone: 'err' }); });

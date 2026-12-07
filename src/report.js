@@ -47,6 +47,9 @@ export function crowdNote(sel) {
     : `${n} players in view and ${n === 2 ? 'neither' : 'none'} clearly shot, so the steadiest one is tracked. Use Change player to pick the shooter.`];
 }
 
+/** The sample shot's first note: what it is, so nobody takes its readings for their own. */
+export const SAMPLE_NOTE = 'This is the sample shot: a Mixkit stock clip of a right-handed shooter, analyzed the same way as yours.';
+
 /** @param {number} n video frames whose seek timed out (n > 0) */
 export const missedNote = n => `${n} frame${n > 1 ? 's were' : ' was'} skipped because the video was slow to load ${n > 1 ? 'them' : 'it'}.`;
 
@@ -112,10 +115,12 @@ export function renderRows(metrics) {
  * @param {number} count saved shots @param {boolean} here whether this shot is one of them (it can be left out)
  * @param {string} [saveError] replaces the note when this shot couldn't be saved
  * @param {number} [dropped] old shots removed to make room for this one
+ * @param {boolean} [sample] the sample shot, which is never saved
  */
-export function historyNote(count, here, saveError = '', dropped = 0) {
+export function historyNote(count, here, saveError = '', dropped = 0, sample = false) {
   if (saveError) return saveError;
   const shots = `${count} shot${count === 1 ? '' : 's'} on this device`;
+  if (sample) return count ? `${shots}. The sample isn't counted.` : "The sample isn't saved.";
   const note = !count ? 'No saved shots.'
     : here ? (count === 1 ? 'Saved on this device.' : `${shots}, including this one.`)
     : `${shots}. This one isn't counted.`;

@@ -79,6 +79,12 @@ test('the history note counts the saved shots and says whether this one is among
   assert.match(TRENDS_EMPTY, /Trends start with your second shot\./);
 });
 
+test('on the sample shot the history note says the sample is not counted', () => {
+  assert.equal(historyNote(0, false, '', 0, true), "The sample isn't saved.");
+  assert.equal(historyNote(1, false, '', 0, true), "1 shot on this device. The sample isn't counted.");
+  assert.equal(historyNote(9, false, '', 0, true), "9 shots on this device. The sample isn't counted.");
+});
+
 test('the text summary leads with the score and the fixes, then lists every reading with its mark', () => {
   const m = grade(ms({ knee: 170, setElbow: 112, extension: NaN }), 90, 'right'), text = shotSummary(m, rank(m), summary(m));
   const lines = text.split('\n');
